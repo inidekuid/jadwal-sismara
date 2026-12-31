@@ -14,8 +14,8 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-from flask import (Flask, flash, jsonify, redirect, render_template, request,
-                   session, url_for)
+from flask import (Flask, abort, flash, jsonify, redirect, render_template,
+                   request, send_file, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import json
@@ -31,6 +31,13 @@ BASE = Path(os.environ.get("JADWAL_DATA_DIR", PROJECT_ROOT / "data")).resolve()
 BASE.mkdir(parents=True, exist_ok=True)
 DB_PATH = Path(os.environ.get(
     "JADWAL_DB", BASE / "jadwal_ajar_sman1jepara.db")).resolve()
+TEMPLATE_IMPORT_DIR = PROJECT_ROOT / "template_import"
+TEMPLATE_IMPORT_FILES = {
+    "guru": "template_data_guru.xlsx",
+    "kelas": "template_kelas.xlsx",
+    "plot": "template_plot_mengajar_perminggu.xlsx",
+    "jadwal": "template_jadwal_pelajaran.xlsx",
+}
 HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"]
 # Jumlah jam legal per hari. Dipakai untuk grid, validasi, dan piket.
 SLOT_MAKS = {"Senin": 10, "Selasa": 10, "Rabu": 10, "Kamis": 10, "Jumat": 8}
@@ -3567,6 +3574,21 @@ def admin_import():
     return render_template("admin_import.html", periods=periods,
                            periode_aktif_id=pid_aktif,
                            ringkas=ringkas)
+
+
+@app.route("/admin/import/template/<jenis>")
+@login_required("admin")
+def admin_import_template(jenis):
+    nama = TEMPLATE_IMPORT_FILES.get(jenis)
+    if not nama:
+        abort(404)
+    path = TEMPLATE_IMPORT_DIR / nama
+    if not path.exists():
+        abort(404)
+    return send_file(
+        path, as_attachment=True, download_name=nama,
+        mimetype="application/vnd.openxmlformats-officedocument."
+                 "spreadsheetml.sheet")
 
 
 @app.route("/admin/import/guru", methods=["POST"])

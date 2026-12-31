@@ -35,6 +35,7 @@
     Mapel standar SMA sudah otomatis tersedia saat instalasi baru.
     Import guru &amp; kelas bersifat global (semua periode); import plot &amp; jadwal masuk ke periode tujuan.
     Setiap import membuat backup database otomatis lebih dulu.
+    Butuh format? Unduh template Excel di tiap kartu di bawah — baris contoh wajib diganti/dihapus sebelum import.
   </p>
 </div>
 
@@ -48,8 +49,9 @@
       <label>File Excel (.xlsx)</label>
       <input type="file" name="file" accept=".xlsx" required>
       <button type="submit">Import Data Guru</button>
+      <a class="tombol putih" style="margin-left:8px" href="{{ url_for('admin_import_template', jenis='guru') }}">Unduh Template (.xlsx)</a>
     </form>
-    <div class="catatan">Data guru tidak terikat periode.</div>
+    <div class="catatan">Data guru tidak terikat periode. Ganti/hapus baris contoh di template.</div>
   </div>
 
   <div class="imp-card" id="kelas">
@@ -60,6 +62,7 @@
       <label>File Excel (.xlsx)</label>
       <input type="file" name="file" accept=".xlsx" required>
       <button type="submit">Import Data Kelas</button>
+      <a class="tombol putih" style="margin-left:8px" href="{{ url_for('admin_import_template', jenis='kelas') }}">Unduh Template (.xlsx)</a>
     </form>
     <div class="catatan">Data kelas tidak terikat periode.</div>
   </div>
@@ -87,8 +90,9 @@
       <label>File Excel (.xlsx)</label>
       <input type="file" name="file" accept=".xlsx" required>
       <button type="submit">Import Plot Mingguan</button>
+      <a class="tombol putih" style="margin-left:8px" href="{{ url_for('admin_import_template', jenis='plot') }}">Unduh Template (.xlsx)</a>
     </form>
-    <div class="catatan">Guru dan kelas harus sudah ada sebelum import plot.</div>
+    <div class="catatan">Guru dan kelas harus sudah ada sebelum import plot. Ganti/hapus baris contoh di template.</div>
   </div>
 
   <div class="imp-card" id="jadwal">
@@ -114,8 +118,9 @@
       <label>File Excel (.xlsx)</label>
       <input type="file" name="file" accept=".xlsx" required>
       <button type="submit">Import Jadwal</button>
+      <a class="tombol putih" style="margin-left:8px" href="{{ url_for('admin_import_template', jenis='jadwal') }}">Unduh Template (.xlsx)</a>
     </form>
-    <div class="catatan">Import plot mingguan terlebih dahulu agar mapel tiap sel terisi benar.</div>
+    <div class="catatan">Import plot mingguan terlebih dahulu agar mapel tiap sel terisi benar. Ganti/hapus contoh kode di template.</div>
   </div>
 </div>
 

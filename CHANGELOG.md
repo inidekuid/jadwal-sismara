@@ -20,6 +20,7 @@ dan versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
   - Plot mengajar mingguan (`plot_mengajar_perminggu.xlsx`) — plot_jam + tugas tambahan per periode, mode gabung/ganti.
   - Jadwal pelajaran (`jadwal_pelajaran.xlsx`) — jadwal_ajar per periode, mapel tiap sel dialokasikan dari plot.
 - Seed otomatis 26 mapel referensi SMA pada instalasi baru (`init_db()` dan `scripts/init_db.py`).
+- Template Excel siap unduh untuk keempat jenis import di `template_import/` (tombol **Unduh Template** di halaman Import Data) beserta skrip pembuat `scripts/buat_template_import.py`.
 
 - Impor jadwal ujian resmi dari PDF (`impor_jadwal_tes.py "Jadwal TES.pdf"`):
   mapel per tanggal × sesi × tingkat tersimpan di tabel `tes_jadwal`,

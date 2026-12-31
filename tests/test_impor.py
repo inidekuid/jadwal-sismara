@@ -121,6 +121,23 @@ class TestImpor(unittest.TestCase):
         with self.assertRaises(impor.ImportDataError):
             impor.parse_guru_xlsx(io.BytesIO(b"bukan excel"))
 
+    def test_template_import_tersedia_dan_terbaca(self):
+        folder = ROOT / "template_import"
+        files = {
+            "template_data_guru.xlsx": impor.parse_guru_xlsx,
+            "template_kelas.xlsx": impor.parse_kelas_xlsx,
+            "template_plot_mengajar_perminggu.xlsx": impor.parse_plot_xlsx,
+            "template_jadwal_pelajaran.xlsx": impor.parse_jadwal_xlsx,
+        }
+        for nama, parser in files.items():
+            path = folder / nama
+            self.assertTrue(path.exists(), nama)
+            hasil = parser(path)
+            if isinstance(hasil, dict):
+                self.assertTrue(hasil.get("plots") or hasil.get("cells"), nama)
+            else:
+                self.assertTrue(hasil, nama)
+
 
 if __name__ == "__main__":
     unittest.main()

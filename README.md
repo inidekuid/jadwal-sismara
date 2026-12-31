@@ -17,7 +17,7 @@ Aplikasi web untuk menyusun, memeriksa, dan mencetak jadwal mengajar mingguan se
 - **Halaman cetak** 4 format: semua kelas satu lembar (Master Grid cetak), per kelas, per guru, dan piket.
 - **Login guru**: setiap guru masuk dengan kode guru (mis. `A1`) dan melihat jadwal serta rekap jamnya sendiri.
 - **API sinkronisasi read-only** (`/api/v1/sinkron/*`) dengan Bearer token untuk integrasi MCKS/Jurnal.
-- **Import Excel** di menu admin: data guru (NIP, kode, nama), data kelas, plot guru mengajar mingguan (+ tugas tambahan), dan jadwal pelajaran. Format acuan ada di `local/sumber/`; setiap import membuat backup DB otomatis.
+- **Import Excel** di menu admin: data guru (NIP, kode, nama), data kelas, plot guru mengajar mingguan (+ tugas tambahan), dan jadwal pelajaran. **Template Excel siap unduh** tersedia di halaman Import Data (`template_import/`); setiap import membuat backup DB otomatis.
 - **Mapel referensi SMA otomatis tersedia** saat instalasi baru (26 mapel standar, termasuk agama, matematika, IPA/IPS, bahasa, seni, PJOK, Informatika, Koding, BK).
 
 ## Tech Stack
@@ -108,6 +108,7 @@ jadwal/
 │   ├── sinkron_api.py      # Endpoint sinkronisasi read-only
 │   └── impor.py            # Parser & importer Excel (guru, kelas, plot, jadwal)
 ├── templates/              # Template Jinja2
+├── template_import/        # Template Excel (.xlsx) untuk fitur Import Data
 ├── scripts/
 │   ├── init_db.py          # Buat database awal dari schema.sql
 │   ├── konversi_jadwal.py  # Impor Excel SK + PDF jadwal → SQLite

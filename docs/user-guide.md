@@ -26,7 +26,7 @@ Panduan ini untuk **admin sekolah dan guru**, ditulis tanpa istilah teknis. Isti
 
 Untuk mengisi data dari file Excel resmi (format acuan di folder `local/sumber/`):
 
-1. Buka **Menu Admin → Import Data**.
+1. Buka **Menu Admin → Import Data**. Setiap kartu menyediakan tombol **Unduh Template (.xlsx)** bila Anda belum punya file dengan format yang benar. Ganti/hapus baris contoh di template sebelum mengunggah.
 2. **Data Guru** — unggah `Data_guru.xlsx` (kolom NO, NIP, Nama, Kodeguru, Status). Password awal guru baru = kode guru.
 3. **Data Kelas** — unggah `kelas.xlsx` (kolom Kode, Tingkat).
 4. **Plot Mingguan** — pilih periode tujuan, unggah `plot_mengajar_perminggu.xlsx`; pilih mode *gabung* atau *ganti*. Plot dan tugas tambahan ikut diimpor.

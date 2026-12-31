@@ -16,5 +16,4 @@ docs
 tests
 *.md
 *.pdf
-*.xlsx
 .commandcode

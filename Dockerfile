@@ -22,6 +22,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY --chown=1000:1000 app.py wsgi.py gunicorn.conf.py schema.sql ./
 COPY --chown=1000:1000 src ./src
 COPY --chown=1000:1000 templates ./templates
+COPY --chown=1000:1000 template_import ./template_import
 COPY --chown=1000:1000 scripts ./scripts
 
 RUN chmod +x /app/scripts/docker-entrypoint.sh \
