@@ -96,6 +96,9 @@ Konfigurasi systemd lama diarsipkan di `deploy/legacy/sismara-jadwal.service` da
 
 ## 4. CI/CD GitHub Actions
 
+Panduan lengkap untuk repo private + package GHCR private ada di
+[panduan-repo-private-cicd.md](panduan-repo-private-cicd.md).
+
 Workflow: `.github/workflows/ci-cd.yml`
 
 1. **Test** — setiap push/PR: compile check + `python -m unittest discover -s tests -v`.

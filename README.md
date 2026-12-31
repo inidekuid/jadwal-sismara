@@ -137,6 +137,7 @@ jadwal/
 | [docs/architecture.md](docs/architecture.md) | Developer | Arsitektur, alur data, keputusan desain, glosarium |
 | [docs/database.md](docs/database.md) | Developer | Tabel, relasi (ERD), constraint |
 | [docs/deployment.md](docs/deployment.md) | Admin server | Docker, CI/CD GitHub Actions, backup, pembaruan versi |
+| [docs/panduan-repo-private-cicd.md](docs/panduan-repo-private-cicd.md) | Admin repo/server | Panduan lengkap menjadikan repo & GHCR private sambil tetap CI/CD |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Kontributor | Branch, commit, gaya kode, alur PR |
 | [CHANGELOG.md](CHANGELOG.md) | Semua | Riwayat versi |
 | [LICENSE](LICENSE) | Semua | Lisensi MIT |
