@@ -86,6 +86,12 @@ docker compose ps
 curl http://127.0.0.1:5000/healthz
 ```
 
+Atau jalankan skrip otomatis (butuh sudo untuk menghentikan systemd):
+
+```bash
+./deploy/cutover-from-systemd.sh
+```
+
 Konfigurasi systemd lama diarsipkan di `deploy/legacy/sismara-jadwal.service` dan tidak boleh aktif bersamaan dengan container.
 
 ## 4. CI/CD GitHub Actions
