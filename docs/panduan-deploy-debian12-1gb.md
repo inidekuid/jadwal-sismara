@@ -8,7 +8,9 @@ Aplikasi ini ringan: Flask + Gunicorn 1 worker + SQLite. Dengan swap 2 GB, serve
 > - Anda punya akses SSH dengan user yang bisa `sudo` (contoh user `deploy`; ganti sesuai user Anda).
 > - Folder aplikasi: `/opt/jadwal-sismara`.
 > - Domain: `jadwal.sismara.id` (bisa diganti domain/IP Anda).
-> - Port aplikasi di host: `127.0.0.1:5000` (hanya lokal, diakses lewat Nginx).
+> - Port aplikasi di host: `127.0.0.1:5000` (default; hanya lokal, diakses lewat Nginx).
+>
+> **Jika reverse proxy sudah ada di server lain:** lewati bagian Nginx + Certbot di server aplikasi (bagian 8–9), lalu ikuti **Bagian 8B** di bawah. Intinya server aplikasi hanya menjalankan container di IP privat/VPN, dan server reverse proxy yang meneruskan domain + HTTPS ke server aplikasi.
 
 ---
 
@@ -386,7 +388,188 @@ Atau buka `http://IP_SERVER` / `http://jadwal.sismara.id` dari browser.
 
 ---
 
-## 9. Firewall & HTTPS
+## 8B. Jika Reverse Proxy Berada di Server Lain
+
+Topologi:
+
+```text
+Internet → Reverse Proxy (Nginx/Apache + HTTPS, DNS jadwal.sismara.id)
+                │  http://IP_PRIVAT_APLIKASI:5000
+                ▼
+        Server aplikasi Debian 12 (container Docker :8000)
+```
+
+Server aplikasi **tidak perlu** memasang Nginx atau Certbot. Yang perlu dipastikan: server reverse proxy bisa menjangkau `IP_PRIVAT_APLIKASI:5000`.
+
+### 1. Pilih alamat bind yang aman di server aplikasi
+
+Jangan buka port 5000 ke internet publik. Pilihan yang disarankan:
+
+- **Satu jaringan LAN/privat** dengan reverse proxy → pakai IP privat server aplikasi, mis. `10.10.0.15`.
+- **Beda jaringan/cloud** → pasang **Tailscale/WireGuard** di kedua server, lalu pakai IP VPN/Tailscale (mis. `100.x.y.z`).
+- Jika terpaksa lewat IP publik, batasi port 5000 di firewall cloud/penyedia hanya dari IP reverse proxy, dan sebaiknya tetap pakai VPN.
+
+Di server aplikasi, cek IP yang dipakai:
+
+```bash
+hostname -I
+# contoh hasil: 10.10.0.15 172.17.0.1
+```
+
+Edit `.env` di server aplikasi:
+
+```bash
+cd /opt/jadwal-sismara
+nano .env
+```
+
+Tambahkan/ubah:
+
+```env
+JADWAL_BIND=10.10.0.15
+JADWAL_PORT=5000
+```
+
+Ganti `10.10.0.15` dengan IP privat/VPN server aplikasi. Jangan isi `0.0.0.0` kecuali port 5000 sudah dibatasi ketat oleh firewall jaringan/cloud.
+
+Recreate container agar binding berubah:
+
+```bash
+docker compose up -d --force-recreate jadwal
+docker compose ps
+```
+
+Verifikasi port sekarang bind ke IP privat:
+
+```bash
+ss -ltnp | grep 5000
+# contoh: 10.10.0.15:5000 -> 8000
+```
+
+Dari **server reverse proxy**, uji koneksi ke aplikasi:
+
+```bash
+curl -fsS http://10.10.0.15:5000/healthz
+# harus: {"ok":true}
+```
+
+> **Penting soal firewall Docker:** port yang dipublish Docker dapat melewati aturan UFW bawaan. Karena itu gunakan IP privat/VPN + firewall jaringan/cloud (Security Group), atau tambahkan aturan di chain `DOCKER-USER` untuk membatasi hanya IP reverse proxy. Jangan mengandalkan `ufw deny 5000` saja.
+
+Contoh aturan `DOCKER-USER` di server aplikasi (ganti `IP_PROXY` dan nama interface jika perlu):
+
+```bash
+sudo iptables -I DOCKER-USER -p tcp --dport 5000 ! -s IP_PROXY -j DROP
+sudo apt install -y iptables-persistent
+sudo netfilter-persistent save
+```
+
+### 2. Konfigurasi reverse proxy di server lain
+
+Asumsi: reverse proxy memakai Nginx dan sudah menangani HTTPS/Certbot untuk domain `jadwal.sismara.id`. Tambahkan/ubah upstream ke IP aplikasi.
+
+**Contoh Nginx di server reverse proxy:**
+
+```nginx
+upstream jadwal_app {
+    server 10.10.0.15:5000;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name jadwal.sismara.id;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name jadwal.sismara.id;
+
+    # sesuaikan path sertifikat dengan yang dipakai server proxy Anda
+    ssl_certificate     /etc/letsencrypt/live/jadwal.sismara.id/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/jadwal.sismara.id/privkey.pem;
+
+    client_max_body_size 25M;
+
+    location / {
+        proxy_pass http://jadwal_app;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 300s;
+    }
+
+    access_log /var/log/nginx/jadwal-access.log;
+    error_log  /var/log/nginx/jadwal-error.log;
+}
+```
+
+Lalu di server reverse proxy:
+
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+**Contoh Apache di server reverse proxy:**
+
+```apache
+<VirtualHost *:443>
+    ServerName jadwal.sismara.id
+
+    SSLEngine on
+    SSLCertificateFile    /etc/letsencrypt/live/jadwal.sismara.id/fullchain.pem
+    SSLCertificateKeyFile /etc/letsencrypt/live/jadwal.sismara.id/privkey.pem
+
+    ProxyPreserveHost On
+    ProxyRequests Off
+    ProxyPass / http://10.10.0.15:5000/
+    ProxyPassReverse / http://10.10.0.15:5000/
+
+    RequestHeader set X-Forwarded-Proto "https"
+    RequestHeader set X-Forwarded-Host "%{HTTP_HOST}s"
+
+    ErrorLog ${APACHE_LOG_DIR}/jadwal-error.log
+    CustomLog ${APACHE_LOG_DIR}/jadwal-access.log combined
+</VirtualHost>
+```
+
+Modul yang dibutuhkan Apache: `a2enmod proxy proxy_http headers ssl rewrite`, lalu `sudo systemctl reload apache2`.
+
+### 3. DNS & HTTPS
+
+- DNS `jadwal.sismara.id` **cukup diarahkan ke IP server reverse proxy**, bukan ke server aplikasi.
+- Sertifikat HTTPS (Certbot) dijalankan di server reverse proxy.
+- Di server aplikasi **tidak perlu** membuka port 80/443 dan tidak perlu Certbot.
+
+Uji dari luar:
+
+```bash
+curl -I https://jadwal.sismara.id
+curl -fsS https://jadwal.sismara.id/healthz
+```
+
+### 4. Firewall server aplikasi (tanpa Nginx)
+
+Karena reverse proxy di server lain, di server aplikasi cukup:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw enable
+sudo ufw status
+```
+
+Untuk akses dari proxy ke port 5000 gunakan jaringan privat/VPN atau aturan `DOCKER-USER`/firewall cloud seperti di atas.
+
+### 5. CI/CD tetap ke server aplikasi
+
+Job deploy GitHub Actions tetap SSH ke **server aplikasi** (`DEPLOY_HOST` = IP/hostname SSH server aplikasi), bukan ke server reverse proxy. Server reverse proxy tidak perlu diubah saat deploy aplikasi, selama upstream `10.10.0.15:5000` tetap sama.
+
+---
+
+## 9. Firewall & HTTPS (Jika Nginx di Server Aplikasi)
 
 ### Firewall UFW
 
@@ -625,7 +808,8 @@ services:
 | `permission denied` menjalankan `docker` | user belum masuk grup docker | `sudo usermod -aG docker $USER`, logout/login SSH |
 | `port is already allocated` | port 5000 terpakai proses lain | `sudo ss -ltnp \| grep :5000`; hentikan proses atau ubah `JADWAL_PORT` |
 | Container restart terus | error database/izin folder `data` | `docker logs jadwal-sismara --tail 100`; `sudo chown -R 1000:1000 data` |
-| Nginx `502 Bad Gateway` | container belum siap / port salah | cek `docker compose ps`, `curl http://127.0.0.1:5000/healthz`, cocokkan `proxy_pass` |
+| Nginx `502 Bad Gateway` | container belum siap / port salah / proxy server lain tidak bisa menjangkau IP aplikasi | cek `docker compose ps`; dari server proxy jalankan `curl http://IP_APLIKASI:5000/healthz`; cek `JADWAL_BIND` dan firewall/VPN |
+| Proxy server lain tidak bisa connect ke `:5000` | `JADWAL_BIND` masih `127.0.0.1` atau port diblokir | set `JADWAL_BIND=IP_PRIVAT_APLIKASI` di `.env`, lalu `docker compose up -d --force-recreate jadwal` |
 | Pull image `unauthorized` / `denied` | package GHCR private dan belum login/token salah | `docker login ghcr.io -u inidekuid`, gunakan PAT `read:packages` |
 | Aplikasi sangat lambat / OOM | RAM 1 GB tanpa swap atau worker terlalu banyak | aktifkan swap 2 GB, pastikan 1 worker Gunicorn, cek `docker stats` |
 | Data hilang setelah recreate container | folder `data/` tidak ter-mount atau terhapus | pastikan `compose.yaml` mount `./data:/app/data`; restore dari backup |
@@ -643,9 +827,10 @@ services:
 - [ ] `.env` berisi `JADWAL_SECRET_KEY` acak, izin `600`.
 - [ ] Database ada di `data/` milik UID 1000; `integrity_check` = `ok` (jika migrasi).
 - [ ] Container `Up (healthy)` dan `/healthz` = `{"ok":true}`.
-- [ ] Nginx reverse proxy aktif; port 5000 hanya `127.0.0.1`.
-- [ ] HTTPS Certbot aktif dan auto-renew dicek.
-- [ ] UFW mengizinkan SSH + Nginx Full.
+- [ ] Reverse proxy aktif (di server ini atau server lain) dan `/healthz` bisa diakses lewat domain.
+- [ ] Port 5000 hanya bind ke `127.0.0.1` (proxy satu server) atau IP privat/VPN (proxy server lain) — tidak terbuka publik.
+- [ ] HTTPS Certbot aktif dan auto-renew dicek di server yang menjalankan reverse proxy.
+- [ ] Firewall mengizinkan SSH (+ Nginx Full hanya jika Nginx dipasang di server aplikasi).
 - [ ] Password admin diganti dari `admin123`.
 - [ ] Data guru/kelas/plot/jadwal terisi dan halaman Validasi bersih.
 - [ ] Backup harian cron berjalan dan backup disalin ke luar server.

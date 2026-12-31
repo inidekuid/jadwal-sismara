@@ -59,6 +59,8 @@ Contoh konfigurasi siap pakai:
 
 Keduanya meneruskan `jadwal.sismara.id` ke `http://127.0.0.1:5000`. Setelah HTTPS aktif (Certbot), pastikan header `X-Forwarded-Proto` tetap diteruskan.
 
+Jika reverse proxy berada di **server lain**, atur `JADWAL_BIND` di `.env` ke IP privat/VPN server aplikasi (mis. `JADWAL_BIND=10.10.0.15`, default tetap `127.0.0.1`), lalu arahkan `proxy_pass` di server reverse proxy ke `http://10.10.0.15:5000`. Jangan buka port 5000 ke publik; lihat langkah lengkap di [panduan-deploy-debian12-1gb.md](panduan-deploy-debian12-1gb.md#8b-jika-reverse-proxy-berada-di-server-lain).
+
 ## 3. Migrasi dari systemd ke Docker (cutover)
 
 Layanan lama berjalan sebagai `sismara-jadwal.service` di `/var/www/html/sismara/jadwal` dan memakai port `127.0.0.1:5000`. Urutan aman:

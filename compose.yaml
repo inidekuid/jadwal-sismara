@@ -10,6 +10,6 @@ services:
       JADWAL_SECRET_KEY: ${JADWAL_SECRET_KEY:-jadwal-sman1jepara-2026}
       JADWAL_SYNC_TOKEN: ${JADWAL_SYNC_TOKEN:-}
     ports:
-      - "127.0.0.1:${JADWAL_PORT:-5000}:8000"
+      - "${JADWAL_BIND:-127.0.0.1}:${JADWAL_PORT:-5000}:8000"
     volumes:
       - ./data:/app/data

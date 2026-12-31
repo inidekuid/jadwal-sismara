@@ -92,7 +92,8 @@ Konfigurasi server dibaca dari environment variable (lihat [.env.example](.env.e
 | `JADWAL_DB` | `/app/data/jadwal_ajar_sman1jepara.db` | Jalur file SQLite |
 | `JADWAL_DATA_DIR` | `/app/data` | Folder data/backup di dalam container |
 | `JADWAL_SYNC_TOKEN` | kosong | Fallback token Bearer sinkronisasi (bisa juga lewat menu admin) |
-| `JADWAL_PORT` | `5000` | Port host untuk reverse proxy (`127.0.0.1`) |
+| `JADWAL_BIND` | `127.0.0.1` | Alamat bind host; isi IP privat/VPN bila reverse proxy di server lain |
+| `JADWAL_PORT` | `5000` | Port host untuk reverse proxy |
 | `JADWAL_IMAGE_TAG` | `latest` | Tag image GHCR saat deploy |
 
 Aturan sekolah (daftar hari, `SLOT_MAKS`, batas kelas) tetap berupa konstanta di `src/jadwal_app/web.py`. Identitas sekolah dan preferensi generate disimpan di tabel `meta` lewat UI admin.
