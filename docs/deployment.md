@@ -98,6 +98,8 @@ Konfigurasi systemd lama diarsipkan di `deploy/legacy/sismara-jadwal.service` da
 
 Panduan lengkap untuk repo private + package GHCR private ada di
 [panduan-repo-private-cicd.md](panduan-repo-private-cicd.md).
+Untuk server baru Debian 12 dengan 1 CPU / 1 GB RAM, ikuti
+[panduan-deploy-debian12-1gb.md](panduan-deploy-debian12-1gb.md).
 
 Workflow: `.github/workflows/ci-cd.yml`
 

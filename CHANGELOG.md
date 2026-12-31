@@ -22,6 +22,7 @@ dan versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 - Seed otomatis 26 mapel referensi SMA pada instalasi baru (`init_db()` dan `scripts/init_db.py`).
 - Template Excel siap unduh untuk keempat jenis import di `template_import/` (tombol **Unduh Template** di halaman Import Data) beserta skrip pembuat `scripts/buat_template_import.py`.
 - Panduan lengkap privatisasi repo + GHCR private tanpa memutus CI/CD di `docs/panduan-repo-private-cicd.md`; permission workflow dipersempit (hanya job build yang boleh menulis package).
+- Tutorial deploy server produksi Debian 12 (1 CPU / 1 GB RAM) di `docs/panduan-deploy-debian12-1gb.md`.
 
 - Impor jadwal ujian resmi dari PDF (`impor_jadwal_tes.py "Jadwal TES.pdf"`):
   mapel per tanggal × sesi × tingkat tersimpan di tabel `tes_jadwal`,
