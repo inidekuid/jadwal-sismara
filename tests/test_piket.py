@@ -91,6 +91,55 @@ class TestPiketManajemen(unittest.TestCase):
         self.assertFalse(guru_ids & self.dilarang_ids)
         self.assertGreater(total, 0)
 
+    def test_generate_dan_input_piket_menghormati_hari_mgmp(self):
+        con = sqlite3.connect(self.db_path)
+        mapel_id = con.execute(
+            "SELECT id FROM mapel WHERE nama='Matematika'").fetchone()[0]
+        con.execute(
+            "INSERT INTO rombel (tingkat, nomor, kode) VALUES ('X', 1, 'X.1')")
+        rombel_id = con.execute(
+            "SELECT id FROM rombel WHERE kode='X.1'").fetchone()[0]
+        con.execute(
+            "INSERT INTO plot_jam (periode_id, guru_id, mapel_id, rombel_id, jam) "
+            "VALUES (1, ?, ?, ?, 4)", (self.reguler_id, mapel_id, rombel_id))
+        con.execute(
+            "INSERT INTO mgmp (mapel_id, hari, jam_maks) VALUES (?, 'Rabu', 4)",
+            (mapel_id,))
+        con.commit()
+        con.close()
+
+        # Tambah manual di Rabu jam 5 harus ditolak karena MGMP setelah jam 4.
+        res = self.client.post(
+            "/admin/piket/aksi",
+            data={"aksi": "tambah", "guru_id": str(self.reguler_id),
+                  "hari": "Rabu", "jam_ke": "5"},
+        )
+        self.assertEqual(res.status_code, 302)
+
+        # Generate otomatis tidak boleh mengisi Rabu jam 5-10 untuk guru itu.
+        res = self.client.post(
+            "/admin/piket/auto",
+            data={"target_per_slot": "1", "ganti_semua": "1"},
+        )
+        self.assertEqual(res.status_code, 302)
+        con = sqlite3.connect(self.db_path)
+        mgmp_rows = con.execute(
+            "SELECT COUNT(*) FROM jadwal_piket WHERE periode_id=1 "
+            "AND guru_id=? AND hari='Rabu' AND jam_ke > 4",
+            (self.reguler_id,)).fetchone()[0]
+        rabu_pagi = con.execute(
+            "SELECT COUNT(*) FROM jadwal_piket WHERE periode_id=1 "
+            "AND guru_id=? AND hari='Rabu' AND jam_ke <= 4",
+            (self.reguler_id,)).fetchone()[0]
+        con.close()
+        self.assertEqual(mgmp_rows, 0)
+        self.assertEqual(rabu_pagi, 4)
+
+        # Indikator menampilkan info MGMP pada Rabu jam 5.
+        page = self.client.get("/admin/piket")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("1 MGMP", page.get_data(as_text=True))
+
     def test_tambah_piket_manual_menolak_tim_manajemen(self):
         for gid in self.dilarang_ids:
             res = self.client.post(

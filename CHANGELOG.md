@@ -22,6 +22,7 @@ dan versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 - Seed otomatis 26 mapel referensi SMA pada instalasi baru (`init_db()` dan `scripts/init_db.py`).
 - Indikator ketersediaan guru per slot di halaman Jadwal Piket (jumlah tersedia, jumlah mengajar, meter, dan daftar guru yang bisa dipasang).
 - Perbaikan generate & input piket: mengecualikan Kepala Sekolah, Wakil Kepala Sekolah, dan semua Tim Manajemen (termasuk `Tim Manajemen Bidang ...`).
+- Piket menghormati aturan MGMP: guru tidak ditawarkan/dipetakan piket pada hari MGMP setelah batas `jam_maks` mapelnya; indikator slot menampilkan jumlah guru yang sedang MGMP dan generate ulang membersihkan piket lama yang bentrok MGMP.
 - Template Excel siap unduh untuk keempat jenis import di `template_import/` (tombol **Unduh Template** di halaman Import Data) beserta skrip pembuat `scripts/buat_template_import.py`.
 - Panduan lengkap privatisasi repo + GHCR private tanpa memutus CI/CD di `docs/panduan-repo-private-cicd.md`; permission workflow dipersempit (hanya job build yang boleh menulis package).
 - Tutorial deploy server produksi Debian 12 (1 CPU / 1 GB RAM) di `docs/panduan-deploy-debian12-1gb.md`, termasuk skenario reverse proxy di server lain (`JADWAL_BIND`).

@@ -124,15 +124,16 @@
 <p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
 <h1>Langkah 7 — Jadwal Piket Guru</h1>
 <p style="color:#444">
-  Atur guru piket per hari per jam. Guru yang sedang mengajar pada slot yang
-  sama otomatis tidak ditawarkan agar tidak bentrok. <b>Kepala Sekolah</b> dan
-  <b>Tim Manajemen</b> tidak mendapat tugas piket.
+  Atur guru piket per hari per jam. Guru yang sedang mengajar <b>atau sedang
+  MGMP</b> pada slot yang sama otomatis tidak ditawarkan agar tidak bentrok.
+  <b>Kepala Sekolah</b>, <b>Wakil Kepala Sekolah</b>, dan <b>Tim Manajemen</b>
+  tidak mendapat tugas piket.
 </p>
 <p style="color:#444;font-size:13px">
   Setiap sel menampilkan indikator <b>{{ total_guru }} guru yang boleh piket</b>:
-  jumlah <b>tersedia</b>, jumlah yang sedang <b>mengajar</b>, dan daftar nama
-  guru yang bisa dipasang pada hari &amp; jam tersebut (klik
-  <i>Lihat guru tersedia</i>).
+  jumlah <b>tersedia</b>, jumlah yang sedang <b>mengajar</b>, jumlah yang
+  <b>MGMP</b>, dan daftar nama guru yang bisa dipasang pada hari &amp; jam
+  tersebut (klik <i>Lihat guru tersedia</i>).
 </p>
 
 {% if jadwal_n == 0 %}
@@ -175,6 +176,7 @@
                   {% set avail = tersedia.get((h, jam_ke), []) %}
                   {% set n_avail = avail|length %}
                   {% set n_mengajar = mengajar_n.get((h, jam_ke), 0) %}
+                  {% set n_mgmp = mgmp_n.get((h, jam_ke), 0) %}
                   <td class="td-slot">
                     {# Chips guru yang sudah piket #}
                     {% if slot_list %}
@@ -195,10 +197,10 @@
 
                     {# Indikator ketersediaan guru untuk hari & jam ini #}
                     <div class="avail-box"
-                         title="{{ n_avail }} dari {{ total_guru }} guru yang boleh piket tersedia; {{ n_mengajar }} sedang mengajar; {{ slot_list|length }} sudah dipasang piket.">
+                         title="{{ n_avail }} dari {{ total_guru }} guru yang boleh piket tersedia; {{ n_mengajar }} sedang mengajar; {{ n_mgmp }} sedang MGMP; {{ slot_list|length }} sudah dipasang piket.">
                       <div class="avail-head">
                         <span class="avail-count{{ ' zero' if n_avail == 0 }}">{{ n_avail }} tersedia</span>
-                        <span class="avail-sub">{{ n_mengajar }} mengajar</span>
+                        <span class="avail-sub">{{ n_mengajar }} mengajar{% if n_mgmp %} · {{ n_mgmp }} MGMP{% endif %}</span>
                       </div>
                       {% if total_guru %}
                       <div class="avail-meter" aria-hidden="true">
@@ -294,9 +296,10 @@
         <li><b>✕</b> = hapus satu guru dari slot</li>
         <li><b>Hapus slot</b> = kosongkan semua guru di slot itu</li>
         <li><b>N tersedia</b> = jumlah guru yang bisa dipasang di slot itu;
-            <b>N mengajar</b> = guru yang sedang mengajar di jam itu</li>
+            <b>N mengajar</b> = guru yang sedang mengajar di jam itu;
+            <b>N MGMP</b> = guru yang sedang MGMP di hari/jam itu</li>
         <li><b>Lihat guru tersedia</b> = daftar kode &amp; nama guru yang bisa dipasang</li>
-        <li>Guru yang sedang <b>mengajar</b> pada slot yang sama <b>tidak ditampilkan</b> di dropdown</li>
+        <li>Guru yang sedang <b>mengajar</b> atau <b>MGMP</b> pada slot yang sama <b>tidak ditampilkan</b> di dropdown</li>
         <li>Jumat hanya sampai jam 8</li>
       </ul>
     </div>

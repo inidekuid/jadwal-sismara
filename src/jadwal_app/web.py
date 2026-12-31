@@ -1785,6 +1785,44 @@ def _aturan_mgmp(con):
                     WHERE m.nama NOT LIKE 'BK%'""")}
 
 
+def _mgmp_guru(con, pid):
+    """{guru_id: {hari: jam_maks}} dari mapel yang diampu pada periode.
+
+    Dipakai untuk mengecualikan guru dari piket pada hari MGMP setelah
+    batas ``jam_maks`` (sama seperti aturan mengajar).
+    """
+    aturan = _aturan_mgmp(con)
+    if not aturan:
+        return {}
+    hasil = {}
+    rows = con.execute(
+        """SELECT DISTINCT guru_id, mapel_id FROM plot_jam
+            WHERE periode_id=?""", (pid,)).fetchall()
+    for r in rows:
+        at = aturan.get(r["mapel_id"])
+        if not at or at["hari"] not in HARI:
+            continue
+        gid = r["guru_id"]
+        hari = at["hari"]
+        jam = at["jam_maks"]
+        per_hari = hasil.setdefault(gid, {})
+        # Bila guru mengampu beberapa mapel dengan MGMP di hari yang sama,
+        # pakai batas paling ketat (paling awal).
+        if hari not in per_hari or jam < per_hari[hari]:
+            per_hari[hari] = jam
+    return hasil
+
+
+def _mgmp_maks_hari(mgmp_guru, gid, hari):
+    return mgmp_guru.get(gid, {}).get(hari)
+
+
+def _terkena_mgmp(mgmp_guru, gid, hari, jam_ke):
+    """True bila slot hari+jam berada setelah batas MGMP guru."""
+    maks = _mgmp_maks_hari(mgmp_guru, gid, hari)
+    return maks is not None and jam_ke > maks
+
+
 def _mapel_pjok(con):
     """ID mapel PJOK (Pendidikan Jasmani, Olahraga dan Kesehatan)."""
     return {r["id"] for r in con.execute(
@@ -4223,6 +4261,8 @@ def admin_piket():
                       AND {_kondisi_piket_dilarang()})
             ORDER BY kode""", (pid,))]
 
+    mgmp_guru = _mgmp_guru(con, pid)
+
     # Ringkasan beban piket per guru (jumlah slot)
     beban = {}
     for (hari, jam_ke), rows in grid_piket.items():
@@ -4230,24 +4270,31 @@ def admin_piket():
             beban[r["kode"]] = beban.get(r["kode"], 0) + 1
 
     # Untuk masing-masing slot tampilkan daftar guru yang bisa ditambah piket
-    # beserta indikator berapa guru yang tersedia / sedang mengajar.
+    # beserta indikator berapa guru yang tersedia / sedang mengajar / MGMP.
     tersedia = {}
     mengajar_n = {}
+    mgmp_n = {}
     for hari, maks in SLOT_MAKS_PIKET.items():
         for jam_ke in range(1, maks + 1):
             piket_gids = {
                 r["gid"]
                 for r in grid_piket.get((hari, jam_ke), [])
             }
-            tersedia[(hari, jam_ke)] = [
-                g for g in gurus_all
-                if (hari, jam_ke) not in busy.get(g["id"], set())
-                and g["id"] not in piket_gids
-            ]
-            mengajar_n[(hari, jam_ke)] = sum(
-                1 for g in gurus_all
-                if (hari, jam_ke) in busy.get(g["id"], set())
-            )
+            avail = []
+            n_mengajar = 0
+            n_mgmp = 0
+            for g in gurus_all:
+                if (hari, jam_ke) in busy.get(g["id"], set()):
+                    n_mengajar += 1
+                elif g["id"] in piket_gids:
+                    continue
+                elif _terkena_mgmp(mgmp_guru, g["id"], hari, jam_ke):
+                    n_mgmp += 1
+                else:
+                    avail.append(g)
+            tersedia[(hari, jam_ke)] = avail
+            mengajar_n[(hari, jam_ke)] = n_mengajar
+            mgmp_n[(hari, jam_ke)] = n_mgmp
 
     jadwal_n = con.execute(
         "SELECT COUNT(*) FROM jadwal_ajar WHERE periode_id=?",
@@ -4261,6 +4308,7 @@ def admin_piket():
         grid_piket=grid_piket,
         tersedia=tersedia,
         mengajar_n=mengajar_n,
+        mgmp_n=mgmp_n,
         total_guru=len(gurus_all),
         beban=beban,
         jadwal_n=jadwal_n,
@@ -4304,6 +4352,17 @@ def admin_piket_aksi():
                             (guru_id,)).fetchone()
             flash(f"Tidak bisa: {g['kode']} sedang mengajar di kelas {kls} "
                   f"pada {hari} jam {jam_ke}.")
+            return redirect(url_for("admin_piket"))
+
+        # Cek konflik MGMP: pada hari MGMP guru tidak boleh piket setelah
+        # batas jam mengajar MGMP mapelnya.
+        mgmp_guru = _mgmp_guru(con, pid)
+        maks_mgmp = _mgmp_maks_hari(mgmp_guru, guru_id, hari)
+        if maks_mgmp is not None and jam_ke > maks_mgmp:
+            g = con.execute("SELECT kode FROM guru WHERE id=?",
+                            (guru_id,)).fetchone()
+            flash(f"Tidak bisa: {g['kode']} mengikuti MGMP pada hari {hari} "
+                  f"setelah jam {maks_mgmp}.")
             return redirect(url_for("admin_piket"))
 
         # Cek sudah terdaftar piket slot ini
@@ -4389,6 +4448,16 @@ def admin_piket_auto():
                (SELECT guru_id FROM tugas_tambahan WHERE periode_id=?
                  AND {kondisi})""",
         (pid, pid))
+
+    # Guru yang seharusnya MGMP pada hari+jam tertentu juga tidak boleh piket.
+    mgmp_guru = _mgmp_guru(con, pid)
+    dihapus_mgmp = 0
+    for r in con.execute(
+            "SELECT id, guru_id, hari, jam_ke FROM jadwal_piket "
+            "WHERE periode_id=?", (pid,)).fetchall():
+        if _terkena_mgmp(mgmp_guru, r["guru_id"], r["hari"], r["jam_ke"]):
+            con.execute("DELETE FROM jadwal_piket WHERE id=?", (r["id"],))
+            dihapus_mgmp += 1
     con.commit()
 
     gurus_aktif = con.execute(
@@ -4426,11 +4495,13 @@ def admin_piket_auto():
             if butuh <= 0:
                 continue
 
-            # kandidat: tidak mengajar di slot ini, belum piket di slot ini
+            # kandidat: tidak mengajar di slot ini, belum piket di slot ini,
+            # dan tidak sedang MGMP pada hari+jam tersebut
             kandidat = [
                 g for g in gurus_aktif
                 if g["id"] not in sudah_ids
                 and (hari, jam_ke) not in busy.get(g["id"], set())
+                and not _terkena_mgmp(mgmp_guru, g["id"], hari, jam_ke)
             ]
             # urutkan: beban piket paling sedikit dulu
             kandidat.sort(key=lambda g: beban[g["id"]])
@@ -4444,8 +4515,12 @@ def admin_piket_auto():
                 added += 1
 
     con.commit()
-    flash(f"Generate otomatis selesai: {added} slot piket ditambahkan "
-          f"(target {target} guru/slot).")
+    pesan = (f"Generate otomatis selesai: {added} slot piket ditambahkan "
+             f"(target {target} guru/slot).")
+    if dihapus_mgmp:
+        pesan += (f" {dihapus_mgmp} piket lama dibersihkan karena bentrok "
+                  "dengan jadwal MGMP.")
+    flash(pesan)
     return redirect(url_for("admin_piket"))
 
 
