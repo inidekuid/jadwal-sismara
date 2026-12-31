@@ -1,0 +1,567 @@
+{% extends "base.html" %}
+{% block title %}Langkah 6 — Jadwal per Jam per Hari{% endblock %}
+{% block isi %}
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  body { background:#fff !important; color:#111; font-family:'IBM Plex Sans',system-ui,sans-serif; }
+  header { background:#111 !important; color:#fff; }
+  header a, header span { color:#fff; }
+  header .tag { background:#333 !important; color:#fff !important; }
+  main { padding:16px 24px 40px !important; }
+  h1 { color:#111 !important; font-size:26px; font-weight:600; letter-spacing:-.01em; margin:8px 0 4px; }
+  a { color:#111; }
+  .flash { background:#f2f2f2 !important; border:1px solid #111 !important; color:#111; }
+  .muted { color:#444; font-size:14px; }
+  .tabs { display:flex; flex-wrap:wrap; border-bottom:1px solid #111; }
+  .tab { height:38px; padding:0 18px; border:0; border-bottom:3px solid transparent; background:#fff; color:#111; font-size:14px; cursor:pointer; margin-bottom:-1px; }
+  .tab.on { border-bottom-color:#111; font-weight:600; }
+  .tab:hover { background:#f2f2f2; }
+  .daytab { height:36px; padding:0 16px; border:1px solid #111; border-radius:0; background:#fff; color:#111; font-size:13px; font-weight:500; cursor:pointer; }
+  .daytab.on { background:#111; color:#fff; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; justify-content:space-between; margin-top:16px; }
+  .search { width:96px; height:34px; box-sizing:border-box; border:1px solid #111; border-radius:0; padding:0 8px; font:500 13px 'IBM Plex Mono',monospace; text-transform:uppercase; }
+  .btn { display:inline-block; padding:0 14px; height:34px; line-height:34px; border:1px solid #111; background:#fff; color:#111; font-size:13px; font-weight:500; cursor:pointer; text-decoration:none; border-radius:0; }
+  .btn.dark { background:#111; color:#fff; }
+  .btn.danger { border-color:#111; }
+  .stats { display:flex; flex-wrap:wrap; margin-top:16px; border:1px solid #111; font-size:13px; }
+  .stat { flex:1 1 140px; padding:10px 14px; border-right:1px solid #d4d4d4; }
+  .stat:last-child { border-right:0; flex:3 1 280px; color:#444; display:flex; align-items:center; }
+  .stat .k { color:#444; font-size:12px; }
+  .stat .v { font:600 18px 'IBM Plex Mono',monospace; }
+  .mainrow { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; margin-top:16px; }
+  .gridcol { flex:1 1 0; min-width:0; }
+  .gridscroll { overflow:auto; border:1px solid #111; background:#fff; max-height:calc(100vh - 250px); }
+  .gridinner { width:100%; min-width:max-content; }
+  .grow { display:grid; }
+  .ghead1, .ghead2 { position:sticky; z-index:4; background:#fff; }
+  .ghead1 { top:0; }
+  .ghead2 { top:24px; }
+  .gh { height:24px; background:#111; color:#fff; font-size:11px; display:flex; align-items:center; justify-content:center; }
+  .gh.group { font-size:12px; font-weight:600; }
+  .ghead2 .hd { height:50px; background:#e5e5e5; font-size:11px; font-weight:600; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; box-sizing:border-box; border-right:1px solid #d4d4d4; }
+  .ghead2 .hd2 { background:#e5e5e5; font-size:11px; font-weight:600; display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; box-sizing:border-box; border-right:1px solid #111; }
+  .ghead2 .cls { height:50px; writing-mode:vertical-rl; transform:rotate(180deg); height:50px; display:flex; align-items:center; justify-content:flex-start; padding:4px 0; font:600 10px 'IBM Plex Mono',monospace; background:#f3f3f3; border-right:1px solid #d4d4d4; box-sizing:border-box; }
+  .ghead2 .cls.sep { border-left:2px solid #111; }
+  .ghead2 .cls.selhead { background:#d4d4d4; }
+  .jamc, .mulaic { position:sticky; z-index:2; background:#f3f3f3; border-right:1px solid #d4d4d4; border-bottom:1px solid #d4d4d4; height:32px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; font:600 12px 'IBM Plex Mono',monospace; }
+  .jamc { left:0; }
+  .mulaic { left:32px; border-right:1px solid #111; font:500 10px 'IBM Plex Mono',monospace; color:#333; }
+  .ghead2 .jamc { position:sticky; left:0; z-index:6; height:50px; }
+  .ghead2 .mulaic { position:sticky; left:32px; z-index:6; height:50px; }
+  .cell { box-sizing:border-box; height:32px; margin:0; padding:0; cursor:pointer; border:0; border-bottom:1px solid #d4d4d4; border-right:1px solid #d4d4d4; border-radius:0; font:500 11px/1 'IBM Plex Mono',ui-monospace,monospace; background:#fff; color:#111; }
+  .cell.sep { border-left:2px solid #111; }
+  .cell.empty { background:repeating-linear-gradient(135deg,#ececec 0 3px,#fff 3px 6px); color:#525252; }
+  .cell.conflict { background:#111; color:#fff; font-weight:600; }
+  .cell.hl, .cell.hover { background:#d4d4d4 !important; color:#000; font-weight:600; }
+  .cell.sel { box-shadow:inset 0 0 0 2px #fff, inset 0 0 0 4px #111; }
+  .blockedrow { grid-column:3 / -1; background:#e5e5e5; color:#333; height:32px; box-sizing:border-box; border-bottom:1px solid #d4d4d4; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; }
+  .legend { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:10px; font-size:12px; color:#333; align-items:center; }
+  .legend > span { white-space:nowrap; flex-shrink:0; }
+  .sw { width:16px; height:16px; border:1px solid #bbb; display:inline-block; }
+  .sw.hatch { background:repeating-linear-gradient(135deg,#ececec 0 3px,#fff 3px 6px); }
+  .sw.conf { background:#111; }
+  .sw.hl { background:#d4d4d4; }
+  .sw.blk { background:#e5e5e5; }
+  .panel { flex:0 0 300px; min-width:280px; box-sizing:border-box; border:1px solid #111; background:#fff; }
+  .panel .ph { padding:12px 14px; border-bottom:1px solid #111; display:flex; justify-content:space-between; gap:8px; align-items:flex-start; }
+  .panel .pt { font-size:15px; font-weight:600; }
+  .panel .ps { font-size:12px; color:#444; margin-top:2px; }
+  .xbtn { width:32px; height:32px; border:1px solid #111; background:#fff; color:#111; cursor:pointer; font-size:16px; line-height:1; border-radius:0; }
+  .prow { padding:10px 14px; font-size:13px; border-bottom:1px solid #d4d4d4; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .plabel { padding:8px 14px 4px; font-size:11px; color:#444; letter-spacing:.04em; text-transform:uppercase; }
+  .opt { display:flex; width:100%; gap:8px; align-items:center; padding:10px 14px; border:0; border-top:1px solid #e5e5e5; background:#fff; color:#111; cursor:pointer; text-align:left; border-radius:0; box-sizing:border-box; }
+  .opt:hover:not(:disabled) { background:#efefef; }
+  .opt:disabled { color:#666; cursor:not-allowed; }
+  .opt .code { font:600 13px 'IBM Plex Mono',monospace; width:34px; text-align:left; }
+  .opt .mapel { flex:1; font-size:13px; }
+  .opt .note { font-size:12px; white-space:nowrap; }
+  .pempty { padding:12px 14px; font-size:13px; color:#333; border-bottom:1px solid #d4d4d4; }
+  .conf { display:flex; width:100%; gap:10px; align-items:center; padding:9px 14px; border:0; border-top:1px solid #e5e5e5; background:#fff; color:#111; cursor:pointer; text-align:left; border-radius:0; }
+  .conf .badge { font:600 13px 'IBM Plex Mono',monospace; background:#111; color:#fff; padding:3px 6px; }
+  .msg { padding:10px 14px; font-size:12px; background:#f2f2f2; border-top:1px solid #d4d4d4; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:16px; }
+  .footer { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; border-top:1px solid #111; padding-top:14px; margin-top:16px; font-size:12px; color:#333; }
+  .footer .next { display:inline-block; padding:9px 16px; background:#111; color:#fff; font-size:13px; font-weight:500; text-decoration:none; }
+  @media (max-width:1430px) {
+    .mainrow { flex-direction:column; }
+    .gridcol { flex:1 1 100%; width:100%; min-width:0; }
+    .panel { flex:1 1 100%; width:100%; min-width:0; max-width:720px; }
+  }
+  @media (max-width:900px) {
+    main { padding:0 12px 20px !important; }
+    .gridscroll { max-height:none; }
+  }
+</style>
+
+<div>
+  <a href="{{ url_for('admin') }}" style="font-size:13px;color:#111">← Menu Admin</a>
+  <h1>Langkah 6 — Jadwal per Jam per Hari</h1>
+  <p class="muted" style="margin:0">Klik sel untuk mengisi, mengganti, atau mengosongkan — per jam saja atau sekaligus per blok. Panel menampilkan rekomendasi semua kode guru yang bebas pada jam itu; guru yang bentrok ditandai hitam.</p>
+</div>
+
+<div class="actions" style="margin-top:12px">
+  <a class="btn dark" href="{{ url_for('admin_generate') }}">Generate Otomatis</a>
+  <a class="btn" href="{{ url_for('admin_aturan') }}">Aturan Hari &amp; MGMP</a>
+  <a class="btn" href="{{ url_for('admin_validasi') }}">Validasi Jadwal</a>
+  <a class="btn" href="{{ url_for('preview_ajar') }}">Cetak Jadwal Ajar →</a>
+  {% if ada_riwayat %}
+  <form method="post" action="{{ url_for('admin_generate_undo') }}" style="display:inline"
+        onsubmit="return confirm('Batalkan hasil generate dan pulihkan jadwal sebelumnya?')">
+    <button type="submit" class="btn">Batalkan Hasil Generate</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="tabs" style="margin-top:16px">
+  <a class="tab" href="{{ url_for('admin_rombel', kode=kelas_awal) }}">Per Kelas</a>
+  <a class="tab on" href="{{ url_for('admin_jadwal') }}">Master Grid</a>
+  <a class="tab" href="{{ url_for('admin_jadwal_guru', gid=guru_awal) }}">Per Guru</a>
+</div>
+
+<div class="toolbar">
+  <div style="display:flex;flex-wrap:wrap;gap:6px" id="daytabs" role="group" aria-label="Hari"></div>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:13px">
+    <label for="q" style="color:#444">Cari kode guru</label>
+    <input id="q" class="search" type="text" placeholder="mis. N4" autocomplete="off">
+    <button type="button" class="btn" id="jump">Lompat ke sel kosong →</button>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="k">Terisi</div><div class="v" id="stat-terisi">0 / 0</div></div>
+  <div class="stat"><div class="k">Kosong</div><div class="v" id="stat-kosong">0</div></div>
+  <div class="stat"><div class="k">Konflik guru</div><div class="v" id="stat-konflik">0</div></div>
+  <div class="stat">Hover kode guru: semua sel guru itu menyala. Hasil generate terakhir masih bisa dibatalkan.</div>
+</div>
+
+<div class="mainrow">
+  <div class="gridcol">
+    <div class="gridscroll">
+      <div class="gridinner" id="grid"></div>
+    </div>
+    <div class="legend">
+      <span style="display:inline-flex;gap:6px;align-items:center"><span class="sw"></span>Terisi</span>
+      <span style="display:inline-flex;gap:6px;align-items:center"><span class="sw hatch"></span>Kosong</span>
+      <span style="display:inline-flex;gap:6px;align-items:center"><span class="sw conf"></span>Konflik (guru sama, jam sama)</span>
+      <span style="display:inline-flex;gap:6px;align-items:center"><span class="sw hl"></span>Guru yang disorot</span>
+      <span style="display:inline-flex;gap:6px;align-items:center"><span class="sw blk"></span>Diblokir</span>
+    </div>
+  </div>
+  <div class="panel" id="panel"></div>
+</div>
+
+<div class="footer">
+  <span>Langkah 6 dari 7 · Setelah jadwal pelajaran terisi, atur jadwal piket guru.
+    <span style="color:#666">· {{ plot_n }} baris plot · {{ jadwal_n }} sel jadwal</span>
+  </span>
+  <a class="next" href="{{ url_for('admin_piket') }}">Lanjut ke Langkah 7: Jadwal Piket →</a>
+</div>
+
+<script type="application/json" id="data-step6">{{ data|tojson }}</script>
+<script>
+(function () {
+  const DATA = JSON.parse(document.getElementById('data-step6').textContent);
+  const HARI = DATA.hari;
+  const KELAS = DATA.kelas;
+  const SLOT = DATA.slot_maks;
+  const JAM = DATA.waktu;
+  const JAM1_META = DATA.jam1_meta;
+  const jam1Aktif = () => JAM1_META || KELAS.some((k) => CELL['Senin|1|' + k.id]);
+  const CLS = {};
+  KELAS.forEach((k, i) => { CLS[i] = k; });
+  const RID = {};
+  KELAS.forEach((k, i) => { RID[k.id] = i; });
+  const CELL = {};
+  DATA.cells.forEach((c) => { CELL[c.hari + '|' + c.jam + '|' + c.rid] = c; });
+  const PLOT = {};
+  DATA.plot.forEach((p) => {
+    if (!PLOT[p.rid]) PLOT[p.rid] = [];
+    PLOT[p.rid].push(p);
+  });
+  let day = 0, sel = null, hover = '', q = '', pesan = '', cakupan = null;
+
+  const el = (id) => document.getElementById(id);
+  const key = (d, j, rid) => HARI[d] + '|' + j + '|' + rid;
+  const dayName = () => HARI[day];
+  const waktu = (j) => JAM.find((w) => w.jam_ke === j) || { jam_mulai: '', jam_selesai: '' };
+  const cellAt = (j, rid) => CELL[key(day, j, rid)];
+
+  function blocked(j) {
+    if (j > SLOT[dayName()]) return 'Tidak ada jam pelajaran';
+    if (dayName() === 'Senin' && j === 1 && !jam1Aktif()) return 'Upacara';
+    return null;
+  }
+
+  function groups() {
+    return ['X', 'XI', 'XII'].map((t) => ({
+      tingkat: t, items: KELAS.filter((k) => k.tingkat === t)
+    })).filter((g) => g.items.length);
+  }
+
+  function conflicts() {
+    const out = [];
+    const dn = dayName();
+    for (let j = 1; j <= SLOT[dn]; j++) {
+      if (blocked(j)) continue;
+      const byGuru = {};
+      KELAS.forEach((k, c) => {
+        const cell = cellAt(j, k.id);
+        if (!cell || !cell.gid) return;
+        if (!byGuru[cell.gid]) byGuru[cell.gid] = [];
+        byGuru[cell.gid].push({ c: c, kode: cell.kode, rid: k.id });
+      });
+      Object.keys(byGuru).forEach((gid) => {
+        const arr = byGuru[gid];
+        if (arr.length > 1) {
+          out.push({ j: j, gid: gid, kode: arr[0].kode, items: arr });
+        }
+      });
+    }
+    return out;
+  }
+
+  function conflictSet() {
+    const s = new Set();
+    conflicts().forEach((c) => s.add(c.j + '|' + c.gid));
+    return s;
+  }
+
+  function renderTabs() {
+    el('daytabs').innerHTML = HARI.map((h, i) =>
+      `<button type="button" class="daytab ${i === day ? 'on' : ''}" data-day="${i}">${h}</button>`
+    ).join('');
+    el('daytabs').querySelectorAll('.daytab').forEach((b) => {
+      b.addEventListener('click', () => {
+        day = Number(b.dataset.day); sel = null; pesan = ''; render();
+      });
+    });
+  }
+
+  function pilih(j, c) {
+    sel = { j: j, c: c }; cakupan = null; pesan = ''; render();
+    if (window.innerWidth <= 1100 && el('panel')) {
+      el('panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function renderGrid() {
+    const n = KELAS.length;
+    const cols = `32px 44px repeat(${n}, minmax(30px, 1fr))`;
+    const conf = conflictSet();
+    const dn = dayName();
+    let html = '';
+    html += `<div class="ghead1 grow" style="grid-template-columns:${cols}">`;
+    html += `<div class="gh" style="grid-column:1 / 3">${dn}</div>`;
+    let start = 3;
+    groups().forEach((g, gi) => {
+      const sep = gi ? ';border-left:2px solid #fff' : '';
+      html += `<div class="gh group" style="grid-column:${start} / span ${g.items.length}${sep}">Kelas ${g.tingkat}</div>`;
+      start += g.items.length;
+    });
+    html += `</div>`;
+    html += `<div class="ghead2 grow" style="grid-template-columns:${cols}">`;
+    html += `<div class="hd jamc" style="grid-column:1">Jam</div>`;
+    html += `<div class="hd2 mulaic" style="grid-column:2">Mulai</div>`;
+    KELAS.forEach((k, i) => {
+      const sep = (i === 11 || i === 22) ? ' sep' : '';
+      const on = sel && sel.c === i ? ' selhead' : '';
+      html += `<div class="cls${sep}${on}" title="${k.kode}">${k.kode}</div>`;
+    });
+    html += `</div>`;
+
+    for (let j = 1; j <= 10; j++) {
+      const bl = blocked(j);
+      html += `<div class="grow" style="grid-template-columns:${cols}">`;
+      html += `<div class="jamc">${j}</div><div class="mulaic">${waktu(j).jam_mulai || ''}</div>`;
+      if (bl) {
+        html += `<div class="blockedrow">${bl}</div>`;
+      } else {
+        KELAS.forEach((k, c) => {
+          const cell = cellAt(j, k.id);
+          const sep = (c === 11 || c === 22) ? ' sep' : '';
+          const isSel = sel && sel.j === j && sel.c === c;
+          if (!cell) {
+            html += `<button type="button" class="cell empty${sep}${isSel ? ' sel' : ''}" data-j="${j}" data-c="${c}" aria-label="Kelas ${k.kode}, ${dn} jam ${j}: kosong">+</button>`;
+            return;
+          }
+          const isConf = conf.has(j + '|' + cell.gid);
+          const isHl = q && cell.kode.toUpperCase().startsWith(q);
+          let cls = 'cell';
+          if (isConf) cls += ' conflict'; else cls += ' filled';
+          if (isHl) cls += ' hl';
+          if (isSel) cls += ' sel';
+          html += `<button type="button" class="${cls}${sep}" data-j="${j}" data-c="${c}" data-code="${cell.kode}" aria-label="Kelas ${k.kode}, ${dn} jam ${j}: ${cell.kode}${isConf ? ', bentrok' : ''}">${cell.kode}</button>`;
+        });
+      }
+      html += `</div>`;
+    }
+    el('grid').innerHTML = html;
+    el('grid').querySelectorAll('.cell').forEach((b) => {
+      b.addEventListener('click', () => {
+        pilih(Number(b.dataset.j), Number(b.dataset.c));
+      });
+      b.addEventListener('mouseenter', () => {
+        const code = b.dataset.code;
+        if (!code) return;
+        el('grid').querySelectorAll('.cell').forEach((x) => {
+          x.classList.toggle('hover', x.dataset.code === code);
+        });
+      });
+      b.addEventListener('mouseleave', () => {
+        el('grid').querySelectorAll('.cell.hover').forEach((x) => x.classList.remove('hover'));
+      });
+    });
+  }
+
+  function renderStats() {
+    const dn = dayName();
+    let total = 0, filled = 0;
+    for (let j = 1; j <= 10; j++) {
+      if (blocked(j)) continue;
+      total += KELAS.length;
+      KELAS.forEach((k) => { if (cellAt(j, k.id)) filled++; });
+    }
+    const cf = conflicts();
+    el('stat-terisi').textContent = filled + ' / ' + total;
+    el('stat-kosong').textContent = String(total - filled);
+    el('stat-konflik').textContent = String(cf.length);
+  }
+
+  function busyAt(j, gid, rid) {
+    for (const k of Object.values(CELL)) {
+      if (k.hari === dayName() && k.jam === j && k.gid === gid && k.rid !== rid) return k;
+    }
+    return null;
+  }
+
+  function scheduled(rid, gid, mid) {
+    let n = 0;
+    for (const c of Object.values(CELL)) {
+      if (c.rid === rid && c.gid === gid && c.mid === mid) n++;
+    }
+    return n;
+  }
+
+  function blockOf(j, rid) {
+    const c0 = cellAt(j, rid);
+    if (!c0) return { lo: j, hi: j };
+    const same = (jj) => {
+      const c = cellAt(jj, rid);
+      return c && c.gid === c0.gid && c.mid === c0.mid;
+    };
+    let lo = j, hi = j;
+    while (lo - 1 >= 1 && !blocked(lo - 1) && same(lo - 1)) lo--;
+    while (hi + 1 <= 10 && !blocked(hi + 1) && same(hi + 1)) hi++;
+    return { lo: lo, hi: hi };
+  }
+
+  function bentrokDalam(lo, hi, gid, rid) {
+    for (let j = lo; j <= hi; j++) {
+      const b = busyAt(j, gid, rid);
+      if (b) return { j: j, b: b };
+    }
+    return null;
+  }
+
+  function jangkauan() {
+    const blok = blockOf(sel.j, CLS[sel.c].id);
+    if (cakupan !== 'blok' || blok.hi === blok.lo) return { lo: sel.j, hi: sel.j };
+    return blok;
+  }
+
+  function renderPanel() {
+    const p = el('panel');
+    const cf = conflicts();
+    if (!sel) {
+      let html = `<div class="ph"><div><div class="pt">Perlu dicek</div><div class="ps">Klik sel untuk melihat pilihan guru.</div></div></div>`;
+      html += `<div class="pempty">Klik sel terisi untuk mengosongkan atau mengganti kodenya — per jam saja atau sekaligus per blok. Panel juga menampilkan semua kode guru yang bebas pada jam itu.</div>`;
+      if (cf.length) {
+        html += `<div class="plabel">Konflik hari ini</div>`;
+        cf.slice(0, 8).forEach((c) => {
+          const kelas = c.items.map((x) => KELAS[x.c].kode).join(', ');
+          html += `<button type="button" class="conf" data-j="${c.j}" data-c="${c.items[0].c}"><span class="badge">${c.kode}</span><span style="font-size:12px;flex:1">Jam ${c.j} · ${kelas}</span></button>`;
+        });
+      } else {
+        html += `<div class="pempty">Tidak ada konflik di hari ini.</div>`;
+      }
+      if (pesan) html += `<div class="msg">${pesan}</div>`;
+      p.innerHTML = html;
+      p.querySelectorAll('.conf').forEach((b) => b.addEventListener('click', () => {
+        pilih(Number(b.dataset.j), Number(b.dataset.c));
+      }));
+      return;
+    }
+
+    const k = CLS[sel.c];
+    const cell = cellAt(sel.j, k.id);
+    const w = waktu(sel.j);
+    const blok = blockOf(sel.j, k.id);
+    const adaBlok = blok.hi > blok.lo;
+    if (cakupan === null) cakupan = adaBlok ? 'blok' : 'jam';
+    const skp = jangkauan();
+    const perlu = skp.hi - skp.lo + 1;
+    const rentang = skp.hi > skp.lo ? `blok jam ${skp.lo}–${skp.hi}` : `jam ${skp.lo}`;
+    let html = `<div class="ph"><div><div class="pt">${k.kode} · ${dayName()} · Jam ${sel.j}</div><div class="ps">${w.jam_mulai}–${w.jam_selesai}${adaBlok && cell ? ` · blok ${blok.lo}–${blok.hi} ${cell.mapel}` : ''}</div></div><button type="button" class="xbtn" id="tutup" aria-label="Tutup panel">×</button></div>`;
+    html += `<div class="prow"><span>Sekarang: <strong>${cell ? cell.kode + ' ' + cell.mapel : 'kosong'}</strong></span>`;
+    if (cell) {
+      html += `<span style="display:flex;gap:4px">`;
+      if (adaBlok) {
+        html += `<button type="button" class="btn${cakupan === 'jam' ? ' dark' : ''}" id="sk-jam" style="height:30px;line-height:28px;font-size:11px;padding:0 8px">Jam ${sel.j} saja</button>`;
+        html += `<button type="button" class="btn${cakupan === 'blok' ? ' dark' : ''}" id="sk-blok" style="height:30px;line-height:28px;font-size:11px;padding:0 8px">Blok ${blok.lo}–${blok.hi}</button>`;
+      }
+      html += `<button type="button" class="btn" id="kosongkan" style="height:30px;line-height:28px;font-size:12px">Kosongkan ${rentang}</button>`;
+      html += `</span>`;
+    }
+    html += `</div>`;
+
+    if (!cell) {
+      const opsi = (PLOT[k.id] || []).slice();
+      html += `<div class="plabel">Plot kelas ini</div>`;
+      if (!opsi.length) {
+        html += `<div class="pempty">Kelas ini belum punya plot pada periode aktif.</div>`;
+      }
+      opsi.forEach((o) => {
+        const bn = bentrokDalam(sel.j, sel.j, o.gid, k.id);
+        const sisa = o.jam - scheduled(k.id, o.gid, o.mid);
+        let note = '', disabled = false;
+        if (bn) { note = 'bentrok: ' + (CLS[RID[bn.b.rid]] || { kode: '?' }).kode; disabled = true; }
+        else if (sisa <= 0) { note = 'sisa 0 jam'; disabled = true; }
+        else { note = 'sisa ' + sisa + ' jam'; }
+        html += `<button type="button" class="opt" data-gid="${o.gid}" data-mid="${o.mid}" data-paksa="0" ${disabled ? 'disabled' : ''}><span class="code">${o.kode}</span><span class="mapel">${o.mapel}</span><span class="note">${note}</span></button>`;
+      });
+    } else {
+      const opsi = (PLOT[k.id] || []).slice();
+      if (!opsi.some((o) => o.gid === cell.gid && o.mid === cell.mid)) {
+        opsi.unshift({ gid: cell.gid, mid: cell.mid, kode: cell.kode, mapel: cell.mapel, jam: 0 });
+      }
+      html += `<div class="plabel">Plot kelas ini — ganti ${rentang}</div>`;
+      opsi.forEach((o) => {
+        const cur = cell.gid === o.gid && cell.mid === o.mid;
+        const bn = cur ? null : bentrokDalam(skp.lo, skp.hi, o.gid, k.id);
+        const sisa = o.jam - scheduled(k.id, o.gid, o.mid);
+        let note = '', disabled = false;
+        if (cur) { note = 'terpasang'; disabled = true; }
+        else if (bn) { note = 'bentrok: ' + (CLS[RID[bn.b.rid]] || { kode: '?' }).kode + (bn.j !== skp.lo ? ` (jam ${bn.j})` : ''); disabled = true; }
+        else if (sisa <= 0) { note = 'sisa 0 jam'; disabled = true; }
+        else if (sisa < perlu) { note = `sisa ${sisa} jam, blok butuh ${perlu}`; disabled = true; }
+        else { note = 'sisa ' + sisa + ' jam'; }
+        html += `<button type="button" class="opt" data-gid="${o.gid}" data-mid="${o.mid}" data-paksa="0" ${disabled ? 'disabled' : ''}><span class="code">${o.kode}</span><span class="mapel">${o.mapel}</span><span class="note">${note}</span></button>`;
+      });
+
+      const plotGids = new Set(opsi.map((o) => o.gid));
+      const urut = (DATA.guru || [])
+        .filter((g) => g.id !== cell.gid && !plotGids.has(g.id))
+        .map((g) => {
+          const bn = bentrokDalam(skp.lo, skp.hi, g.id, k.id);
+          const sama = (g.mapel || []).indexOf(cell.mid) >= 0;
+          let note = '', disabled = false;
+          if (g.kepsek) { disabled = true; note = 'kepala sekolah'; }
+          else if (bn) { disabled = true; note = 'bentrok: ' + (CLS[RID[bn.b.rid]] || { kode: '?' }).kode + (bn.j !== skp.lo ? ` (jam ${bn.j})` : ''); }
+          else { note = sama ? 'mapel sama · luar plot' : 'luar plot'; }
+          return { g: g, note: note, disabled: disabled, bebas: !disabled, sama: sama && !disabled };
+        })
+        .sort((a, b) => (b.bebas - a.bebas) || (b.sama - a.sama) ||
+                        a.g.kode.localeCompare(b.g.kode));
+      html += `<div class="plabel">Rekomendasi — kode lain yang bebas di ${rentang}</div>`;
+      if (!urut.length) {
+        html += `<div class="pempty">Tidak ada kode lain.</div>`;
+      }
+      urut.forEach((r) => {
+        html += `<button type="button" class="opt" data-gid="${r.g.id}" data-mid="${cell.mid}" data-paksa="1" ${r.disabled ? 'disabled' : ''} title="${r.g.nama}"><span class="code">${r.g.kode}</span><span class="mapel">${r.g.nama}</span><span class="note">${r.note}</span></button>`;
+      });
+    }
+    if (pesan) html += `<div class="msg">${pesan}</div>`;
+    p.innerHTML = html;
+    const close = el('tutup'); if (close) close.addEventListener('click', () => { sel = null; cakupan = null; render(); });
+    const ksg = el('kosongkan'); if (ksg) ksg.addEventListener('click', () => simpan(null, null, false));
+    const sk1 = el('sk-jam'); if (sk1) sk1.addEventListener('click', () => { cakupan = 'jam'; renderPanel(); });
+    const sk2 = el('sk-blok'); if (sk2) sk2.addEventListener('click', () => { cakupan = 'blok'; renderPanel(); });
+    p.querySelectorAll('.opt').forEach((b) => {
+      if (b.disabled) return;
+      b.addEventListener('click', () =>
+        simpan(Number(b.dataset.gid), Number(b.dataset.mid), b.dataset.paksa === '1'));
+    });
+  }
+
+  function simpan(gid, mid, paksa) {
+    if (!sel) return;
+    const k = CLS[sel.c];
+    const skp = jangkauan();
+    const daftar = [];
+    for (let j = skp.lo; j <= skp.hi; j++) daftar.push(j);
+    pesan = 'Menyimpan…'; renderPanel();
+    const panggil = (j, hapus) => fetch('{{ url_for("admin_api_cell") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        hari: dayName(), jam_ke: j, rombel_id: k.id,
+        sampai_jam: hapus ? skp.hi : j,
+        guru_id: gid, mapel_id: mid, paksa: paksa ? 1 : 0
+      })
+    }).then((r) => r.json().then((d) => ({ ok: r.ok, d: d })));
+    if (!gid && !mid) {
+      panggil(skp.lo, true).then((res) => {
+        if (!res.d.ok) { pesan = res.d.pesan || 'Gagal menyimpan.'; renderPanel(); return; }
+        daftar.forEach((j) => { delete CELL[key(day, j, k.id)]; });
+        cakupan = null;
+        pesan = res.d.pesan || 'Dikosongkan.';
+        render();
+      }).catch(() => { pesan = 'Gagal menghubungi server.'; renderPanel(); });
+      return;
+    }
+    (async () => {
+      for (const j of daftar) {
+        try {
+          const res = await panggil(j, false);
+          if (!res.d.ok) {
+            pesan = (res.d.pesan || 'Gagal menyimpan.') + ` (jam ${j})`;
+            render(); return;
+          }
+          const kc = key(day, j, k.id);
+          delete CELL[kc];
+          if (res.d.cell) CELL[kc] = res.d.cell;
+        } catch (e) {
+          pesan = 'Gagal menghubungi server.'; render(); return;
+        }
+      }
+      cakupan = null;
+      pesan = daftar.length > 1 ? `Blok jam ${skp.lo}–${skp.hi} diganti.` : 'Sel diganti.';
+      render();
+    })();
+  }
+
+  function jump() {
+    const dn = dayName();
+    const empty = [];
+    for (let j = 1; j <= 10; j++) {
+      if (blocked(j)) continue;
+      KELAS.forEach((k, c) => { if (!cellAt(j, k.id)) empty.push({ j: j, c: c }); });
+    }
+    if (!empty.length) return;
+    let idx = 0;
+    if (sel) {
+      const f = empty.findIndex((e) => e.j > sel.j || (e.j === sel.j && e.c > sel.c));
+      idx = f < 0 ? 0 : f;
+    }
+    sel = empty[idx]; pesan = ''; render();
+    if (window.innerWidth <= 1100 && el('panel')) {
+      el('panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function render() {
+    renderTabs();
+    renderGrid();
+    renderStats();
+    renderPanel();
+  }
+
+  el('q').addEventListener('input', (e) => {
+    q = (e.target.value || '').trim().toUpperCase();
+    renderGrid();
+  });
+  el('jump').addEventListener('click', jump);
+  render();
+})();
+</script>
+{% endblock %}

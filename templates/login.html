@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Masuk{% endblock %}
+{% block isi %}
+<div class="kartu" style="max-width:380px;margin:60px auto">
+  <h1 style="margin-top:0">Masuk</h1>
+  <form class="tumpuk" method="post">
+    <label>Username</label>
+    <input name="username" required autofocus
+           placeholder="'admin' atau kode guru (contoh A1)">
+    <label>Password</label>
+    <input name="password" type="password" required>
+    <p><button type="submit">Masuk</button></p>
+  </form>
+  <p style="color:#444;font-size:13px">
+    Guru: username = kode guru, password default = kode guru Anda.<br>
+    Admin: username <b>admin</b>.
+  </p>
+</div>
+{% endblock %}

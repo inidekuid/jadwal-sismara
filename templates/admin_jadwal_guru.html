@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Per Guru — Langkah 6{% endblock %}
+{% block isi %}
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  body { background:#fff !important; color:#111; font-family:'IBM Plex Sans',system-ui,sans-serif; }
+  header { background:#111 !important; color:#fff; }
+  header a, header span { color:#fff; }
+  header .tag { background:#333 !important; color:#fff !important; }
+  main { padding:16px 24px 40px !important; }
+  h1 { color:#111 !important; font-size:26px; font-weight:600; margin:8px 0 4px; }
+  a { color:#111; }
+  .flash { background:#f2f2f2 !important; border:1px solid #111 !important; color:#111; }
+  .muted { color:#444; font-size:14px; }
+  .tabs { display:flex; flex-wrap:wrap; border-bottom:1px solid #111; margin-top:16px; }
+  .tab { height:38px; padding:0 18px; border:0; border-bottom:3px solid transparent; background:#fff; color:#111; font-size:14px; cursor:pointer; margin-bottom:-1px; text-decoration:none; display:inline-flex; align-items:center; }
+  .tab.on { border-bottom-color:#111; font-weight:600; }
+  .tab:hover { background:#f2f2f2; }
+  .btn { display:inline-block; padding:0 14px; height:34px; line-height:34px; border:1px solid #111; background:#fff; color:#111; font-size:13px; font-weight:500; cursor:pointer; text-decoration:none; border-radius:0; }
+  .btn.dark { background:#111; color:#fff; }
+  .bar { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; justify-content:space-between; margin-top:16px; }
+  .stats { display:flex; flex-wrap:wrap; border:1px solid #111; margin-top:16px; font-size:13px; }
+  .stat { flex:1 1 150px; padding:10px 14px; border-right:1px solid #d4d4d4; }
+  .stat .k { color:#444; font-size:12px; }
+  .stat .v { font:600 18px 'IBM Plex Mono',monospace; }
+  table.grid { width:100%; border-collapse:collapse; margin-top:16px; background:#fff; border:1px solid #111; }
+  table.grid th, table.grid td { border:1px solid #d4d4d4; padding:6px; text-align:center; font-size:12px; }
+  table.grid th { background:#111; color:#fff; font-weight:600; }
+  table.grid td.jam { background:#f3f3f3; font:600 12px 'IBM Plex Mono',monospace; white-space:nowrap; }
+  .cell { min-height:44px; }
+  .cell b { font:600 12px 'IBM Plex Mono',monospace; }
+  .cell small { font-size:11px; color:#333; }
+  .empty { background:repeating-linear-gradient(135deg,#ececec 0 3px,#fff 3px 6px); color:#666; font-size:12px; }
+  .blocked { background:#e5e5e5; color:#333; font-weight:600; text-transform:uppercase; letter-spacing:.08em; font-size:11px; }
+  .quota { margin-top:16px; }
+  .quota table { width:100%; border-collapse:collapse; border:1px solid #111; }
+  .quota th, .quota td { border:1px solid #d4d4d4; padding:6px 8px; font-size:12px; text-align:center; }
+  .quota th { background:#111; color:#fff; }
+  .quota td.left { text-align:left; }
+  .neg { font-weight:700; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:16px; }
+  .footer { border-top:1px solid #111; margin-top:18px; padding-top:14px; font-size:12px; color:#333; display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; }
+</style>
+
+<a href="{{ url_for('admin') }}" style="font-size:13px;color:#111">← Menu Admin</a>
+<h1>Langkah 6 — Jadwal Guru {{ guru.kode }}</h1>
+<p class="muted" style="margin:0">{{ guru.nama }} · periksa hari mengajar dan jam kosong.</p>
+
+<div class="tabs">
+  <a class="tab" href="{{ url_for('admin_rombel', kode=kelas_awal) }}">Per Kelas</a>
+  <a class="tab" href="{{ url_for('admin_jadwal') }}">Master Grid</a>
+  <a class="tab on" href="{{ url_for('admin_jadwal_guru', gid=guru.id) }}">Per Guru</a>
+</div>
+
+<div class="bar">
+  <form method="get" action="" onsubmit="return false" style="display:flex;gap:8px;align-items:center">
+    <label for="guru" style="font-size:13px;color:#444">Pilih guru</label>
+    <select id="guru" style="height:34px;border:1px solid #111;border-radius:0;padding:0 8px;font-size:13px;background:#fff"
+            onchange="if(this.value) location.href='/admin/jadwal/guru/'+this.value">
+      {% for g in gurus %}
+      <option value="{{ g.id }}" {% if g.id == guru.id %}selected{% endif %}>{{ g.kode }} — {{ g.nama }}</option>
+      {% endfor %}
+    </select>
+  </form>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn dark" href="{{ url_for('admin_jadwal') }}">Master Grid</a>
+    <a class="btn" href="{{ url_for('admin_generate') }}">Generate</a>
+    <a class="btn" href="{{ url_for('admin_aturan') }}">Aturan</a>
+    <a class="btn" href="{{ url_for('admin_validasi') }}">Validasi</a>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="k">Terisi</div><div class="v">{{ terisi }} sel</div></div>
+  <div class="stat"><div class="k">Plot mingguan</div><div class="v">{{ plot_total }} JP</div></div>
+  <div class="stat"><div class="k">Terjadwal</div><div class="v">{{ plot_terjadwal }} JP</div></div>
+  <div class="stat"><div class="k">Sisa kuota</div><div class="v">{{ plot_total - plot_terjadwal }} JP</div></div>
+</div>
+
+<table class="grid">
+  <tr><th style="width:110px">Jam ke</th>{% for h in hari %}<th>{{ h }}</th>{% endfor %}</tr>
+  {% for w in waktu %}
+  <tr>
+    <td class="jam">{{ w.jam_ke }}<br><small>{{ w.jam_mulai }}–{{ w.jam_selesai }}</small></td>
+    {% for h in hari %}
+      {% set c = grid.get((h, w.jam_ke)) %}
+      {% if w.jam_ke > slot_maks[h] %}
+        <td class="blocked">Tidak ada jam pelajaran</td>
+      {% elif h == 'Senin' and w.jam_ke == 1 and not c %}
+        <td class="blocked">Upacara</td>
+      {% elif c %}
+        <td class="cell"><b>{{ c.rombel }}</b><br><small>{{ c.mapel }}</small><br>
+          <small><a href="{{ url_for('admin_rombel', kode=c.rombel) }}" style="color:#111">buka kelas</a></small></td>
+      {% else %}
+        <td class="empty">kosong</td>
+      {% endif %}
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+
+<div class="quota">
+  <h2 style="font-size:18px;margin:0 0 8px">Kuota plot {{ guru.kode }}</h2>
+  <table>
+    <tr><th>Kelas</th><th>Mapel</th><th>Plot / minggu</th><th>Terjadwal</th><th>Sisa</th></tr>
+    {% for p in plot %}
+    <tr>
+      <td>{{ p.rombel }}</td>
+      <td class="left">{{ p.mapel }}</td>
+      <td>{{ p.jam }}</td>
+      <td>{{ p.terjadwal }}</td>
+      <td class="{% if p.jam - p.terjadwal < 0 %}neg{% endif %}">{{ p.jam - p.terjadwal }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="actions">
+  <a class="btn dark" href="{{ url_for('admin_jadwal') }}">← Master Grid</a>
+  <a class="btn" href="{{ url_for('admin_rombel', kode=kelas_awal) }}">Per Kelas</a>
+  <a class="btn" href="{{ url_for('admin_piket') }}">Jadwal Piket</a>
+  {% if ada_riwayat %}
+  <form method="post" action="{{ url_for('admin_generate_undo') }}" style="display:inline"
+        onsubmit="return confirm('Batalkan hasil generate dan pulihkan jadwal sebelumnya?')">
+    <button type="submit" class="btn">Batalkan Hasil Generate</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="footer">
+  <span>Langkah 6 dari 7 · Tampilan per guru untuk memeriksa hari mengajar dan jam kosong.</span>
+  <a class="btn dark" href="{{ url_for('admin_piket') }}">Lanjut ke Langkah 7: Jadwal Piket →</a>
+</div>
+{% endblock %}

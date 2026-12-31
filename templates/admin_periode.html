@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Periode & Identitas{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
+<h1>Langkah 1 — Tahun Ajaran &amp; Semester</h1>
+<p style="color:#444">
+  Periode memisahkan plot mingguan, jadwal per jam, dan piket. Data periode lama
+  tetap tersimpan sebagai arsip dan bisa dibuka kembali kapan saja.
+</p>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Periode aktif</h2>
+  {% if periode %}
+  <p style="font-size:22px;font-weight:800;color:#111;margin:4px 0">
+    {{ periode.tahun_ajaran }} — {{ periode.semester }}
+  </p>
+  <p style="margin:0;color:#444">Semua halaman admin saat ini memakai data periode ini.</p>
+  {% else %}
+  <p style="font-weight:700">Belum ada periode aktif. Buat periode di bawah.</p>
+  {% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Buat periode baru</h2>
+  <form method="post" action="{{ url_for('admin_periode_baru') }}"
+        class="tumpuk" style="display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap">
+    <div>
+      <label>Tahun ajaran</label>
+      <input name="tahun_ajaran" required placeholder="2026/2027"
+             pattern="[0-9]{4}[\-/][0-9]{4}" style="width:140px">
+    </div>
+    <div>
+      <label>Semester</label>
+      <select name="semester">
+        {% for s in semester %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div style="min-width:260px">
+      <label style="font-weight:400;display:flex;gap:6px;align-items:center">
+        <input type="checkbox" name="salin_plot" value="1" checked>
+        Salin plot mingguan &amp; tugas tambahan dari periode aktif
+      </label>
+      <label style="font-weight:400;display:flex;gap:6px;align-items:center">
+        <input type="checkbox" name="aktifkan" value="1" checked>
+        Langsung jadikan periode aktif
+      </label>
+    </div>
+    <button type="submit">Buat periode</button>
+  </form>
+  <p style="margin:8px 0 0;color:#444;font-size:13px">
+    Jadwal per jam dan piket <b>tidak</b> disalin — keduanya diisi ulang untuk
+    periode baru. Plot bisa diedit setelah disalin.
+  </p>
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Daftar periode</h2>
+  <div style="overflow-x:auto">
+  <table class="grid">
+    <tr>
+      <th>Tahun ajaran</th><th>Semester</th><th>Status</th>
+      <th>Plot</th><th>Jadwal</th><th>Piket</th><th>Aksi</th>
+    </tr>
+    {% for p in periods %}
+    <tr {% if p['aktif'] %}style="background:#f3f3f3"{% endif %}>
+      <td><b>{{ p['tahun_ajaran'] }}</b></td>
+      <td>{{ p['semester'] }}</td>
+      <td>
+        {% if p['aktif'] %}
+        <span class="tag" style="background:#111;color:#fff">aktif</span>
+        {% else %}
+        <span class="tag">arsip</span>
+        {% endif %}
+      </td>
+      <td>{{ p['plot_n'] }}</td>
+      <td>{{ p['jadwal_n'] }}</td>
+      <td>{{ p['piket_n'] }}</td>
+      <td style="text-align:left">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          {% if not p['aktif'] %}
+          <form method="post" action="{{ url_for('admin_periode_aktif', pid=p['id']) }}">
+            <button type="submit" style="padding:4px 10px">Aktifkan</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('admin_periode_ubah', pid=p['id']) }}"
+                style="display:flex;gap:4px;align-items:center">
+            <input name="tahun_ajaran" value="{{ p['tahun_ajaran'] }}" size="9"
+                   pattern="[0-9]{4}[\-/][0-9]{4}" required>
+            <select name="semester">
+              {% for s in semester %}
+              <option value="{{ s }}" {% if s == p['semester'] %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" style="padding:4px 8px">Ubah</button>
+          </form>
+          {% if p['plot_n'] == 0 and p['jadwal_n'] == 0 %}
+            {% set opsi = sumber_plot | rejectattr('id', 'equalto', p['id']) | list %}
+            {% if opsi %}
+            <form method="post" action="{{ url_for('admin_periode_salin', pid=p['id']) }}"
+                  style="display:flex;gap:4px;align-items:center"
+                  onsubmit="return confirm('Salin plot ke periode {{ p['tahun_ajaran'] }} {{ p['semester'] }}?')">
+              <select name="sumber_id">
+                {% for s in opsi %}
+                <option value="{{ s['id'] }}">{{ s['tahun_ajaran'] }} {{ s['semester'] }} ({{ s['plot_n'] }} plot)</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="putih" style="padding:4px 8px">Salin plot</button>
+            </form>
+            {% endif %}
+          {% endif %}
+          {% if not p['aktif'] and p['plot_n'] == 0 and p['jadwal_n'] == 0 and p['piket_n'] == 0 %}
+          <form method="post" action="{{ url_for('admin_periode_hapus', pid=p['id']) }}"
+                onsubmit="return confirm('Hapus periode {{ p['tahun_ajaran'] }} {{ p['semester'] }}?')">
+            <button type="submit" class="hapus" style="padding:4px 10px">Hapus</button>
+          </form>
+          {% endif %}
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p style="margin:8px 0 0;color:#444;font-size:13px">
+    Periode yang masih punya data tidak bisa dihapus (dijaga sebagai arsip).
+    Untuk periode kosong, tombol <b>Salin plot</b> menyalin plot mingguan &amp;
+    tugas tambahan dari periode lain tanpa menyentuh jadwal/piket.
+  </p>
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Identitas sekolah &amp; SK (untuk cetak)</h2>
+  <form method="post" action="{{ url_for('admin_periode_identitas') }}" class="tumpuk"
+        style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">
+    <div><label>Nama sekolah</label>
+      <input name="sekolah" value="{{ identitas.get('sekolah', '') }}"></div>
+    <div><label>Nomor SK Pembelajaran</label>
+      <input name="sk_nomor" value="{{ identitas.get('sk_nomor', '') }}"></div>
+    <div><label>Tanggal SK Pembelajaran</label>
+      <input name="ttd_tanggal" value="{{ identitas.get('ttd_tanggal', '') }}"
+             placeholder="Jepara, 20 Juli 2026"></div>
+    <div><label>Nomor SK Tes / Pengawasan</label>
+      <input name="sk_tes_nomor" value="{{ identitas.get('sk_tes_nomor', '') }}"
+             placeholder="Nomor SK panitia / pengawas tes"></div>
+    <div><label>Tanggal SK Tes / Tanda Tangan</label>
+      <input name="sk_tes_tanggal" value="{{ identitas.get('sk_tes_tanggal', '') }}"
+             placeholder="Jepara, 20 November 2026"></div>
+    <div><label>Kepala sekolah</label>
+      <input name="kepala_sekolah" value="{{ identitas.get('kepala_sekolah', '') }}"></div>
+    <div><label>NIP kepala sekolah</label>
+      <input name="nip_kepala_sekolah" value="{{ identitas.get('nip_kepala_sekolah', '') }}"></div>
+    <div><label>Jadwal berlaku mulai (Pembelajaran &amp; Piket)</label>
+      <input name="jadwal_berlaku_mulai" value="{{ identitas.get('jadwal_berlaku_mulai', '') }}"
+             placeholder="Selasa, 3 November 2026"></div>
+    <div style="grid-column:1/-1"><button type="submit">Simpan identitas</button></div>
+  </form>
+</div>
+
+<div class="kartu">
+  <a class="tombol" href="{{ url_for('admin_guru') }}">
+    Lanjut ke Langkah 2: Data Guru →
+  </a>
+</div>
+{% endblock %}

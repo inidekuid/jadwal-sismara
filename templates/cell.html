@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Edit Sel Jadwal{% endblock %}
+{% block isi %}
+{% if rombel %}
+<script>
+const GM = {{ guru_mapel_json | tojson }};
+function isiMapel(){
+  const gid = document.getElementById('guru_id').value;
+  const sel = document.getElementById('mapel_id');
+  sel.innerHTML = '<option value="">(tanpa mapel)</option>';
+  (GM[gid] || []).forEach(m => {
+    const o = document.createElement('option');
+    o.value = m.id; o.text = m.nama;
+    sel.appendChild(o);
+  });
+}
+window.addEventListener('DOMContentLoaded', function(){
+  isiMapel();
+  {% if pilih and pilih.mapel_id %}document.getElementById('mapel_id').value = "{{ pilih.mapel_id }}";{% elif sel and sel['mapel_id'] %}document.getElementById('mapel_id').value = "{{ sel['mapel_id'] }}";{% endif %}
+  {% if pilih and pilih.guru_id %}document.getElementById('guru_id').value = "{{ pilih.guru_id }}";{% endif %}
+});
+</script>
+<p><a href="{{ url_for('admin_rombel', kode=rombel.kode) }}">&larr; Kembali ke {{ rombel.kode }}</a></p>
+<h1>Edit Sel Jadwal</h1>
+{% if konflik %}
+<div class="flash">
+  <b>Tabrakan terdeteksi!</b> Guru ini sudah mengajar di
+  {% for k in konflik %}<b>{{ k }}</b>{% if not loop.last %}, {% endif %}{% endfor %}
+  pada {{ hari }} jam ke-{{ jam_ke }}.
+  Centang "Tetap simpan (paksa)" jika memang sengaja (misal kelas gabungan),
+  atau pilih guru lain.
+</div>
+{% endif %}
+{% if pelanggaran %}
+<div class="flash">
+  <b>Plot tidak sesuai:</b>
+  <ul style="margin:6px 0 0;padding-left:20px">
+    {% for p in pelanggaran %}<li>{{ p }}</li>{% endfor %}
+  </ul>
+  Perbaiki plot di <a href="{{ url_for('admin_plot', guru_id=sel['guru_id'] if sel else '') }}">Langkah 5</a>,
+  atau centang "Tetap simpan (paksa)" bila ini pengecualian.
+</div>
+{% endif %}
+<div class="kartu" style="max-width:460px">
+  <p>Kelas: <b>{{ rombel.kode }}</b> — {{ hari }}, jam ke-{{ jam_ke }}</p>
+  <form class="tumpuk" method="post">
+    <input type="hidden" name="hari" value="{{ hari }}">
+    <input type="hidden" name="jam_ke" value="{{ jam_ke }}">
+    <input type="hidden" name="rombel_id" value="{{ rombel.id }}">
+    {% if sel and not konflik %}
+    <p>Saat ini: <b>{{ sel['kode_guru'] or '-' }}</b>
+      {% if sel['mapel_nama'] %} — {{ sel['mapel_nama'] }}{% endif %}</p>
+    {% elif not konflik %}
+    <p>Saat ini: <span class="kosong">kosong</span></p>
+    {% endif %}
+    <label>Guru</label>
+    <select name="guru_id" id="guru_id" onchange="isiMapel()">
+      <option value="">(tidak ada)</option>
+      {% for g in gurus %}
+      <option value="{{ g['id'] }}" {% if sel and not konflik and sel['guru_id']==g['id'] %}selected{% endif %}>
+        {{ g['kode'] }} — {{ g['nama'] }}{% if g['status']=='pensiun' %} (pensiun){% endif %}</option>
+      {% endfor %}
+    </select>
+    <label>Mapel</label>
+    <select name="mapel_id" id="mapel_id"></select>
+    {% if konflik or pelanggaran %}
+    <p><label style="font-weight:normal">
+      <input type="checkbox" name="paksa" value="1">
+      Tetap simpan (paksa) — saya tahu ini melanggar plot / tabrakan guru</label></p>
+    {% endif %}
+    <p>
+      <button type="submit" name="aksi" value="simpan">Simpan</button>
+      {% if sel and not konflik %}<button type="submit" name="aksi" value="hapus" class="hapus">Hapus</button>{% endif %}
+      <a href="{{ url_for('admin_rombel', kode=rombel.kode) }}">Batal</a>
+    </p>
+  </form>
+</div>
+{% if plot_kelas %}
+<div class="kartu">
+  <h2 style="margin-top:0">Kuota plot kelas {{ rombel.kode }}</h2>
+  <table class="grid">
+    <tr><th>Guru</th><th>Mapel</th><th>Plot</th><th>Terjadwal lain</th><th>Sisa</th></tr>
+    {% for p in plot_kelas %}
+    <tr>
+      <td>{{ p.kode_guru }}</td>
+      <td style="text-align:left">{{ p.mapel }}</td>
+      <td>{{ p.jam }}</td>
+      <td>{{ p.terjadwal }}</td>
+      <td {% if p.jam - p.terjadwal <= 0 %}style="font-weight:700"{% endif %}>
+        {{ p.jam - p.terjadwal }}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p style="margin:8px 0 0;color:#444;font-size:13px">
+    "Terjadwal lain" tidak menghitung sel yang sedang diedit ini.
+  </p>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

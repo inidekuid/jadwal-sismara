@@ -1,0 +1,15 @@
+services:
+  jadwal:
+    image: ghcr.io/inidekuid/jadwal-sismara:${JADWAL_IMAGE_TAG:-latest}
+    build: .
+    container_name: jadwal-sismara
+    restart: unless-stopped
+    environment:
+      JADWAL_DATA_DIR: /app/data
+      JADWAL_DB: /app/data/jadwal_ajar_sman1jepara.db
+      JADWAL_SECRET_KEY: ${JADWAL_SECRET_KEY:-jadwal-sman1jepara-2026}
+      JADWAL_SYNC_TOKEN: ${JADWAL_SYNC_TOKEN:-}
+    ports:
+      - "127.0.0.1:${JADWAL_PORT:-5000}:8000"
+    volumes:
+      - ./data:/app/data

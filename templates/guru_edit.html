@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Edit Guru{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin_guru') }}">&larr; Kembali ke Kelola Guru</a></p>
+<h1>Edit Guru — {{ g['kode'] }}</h1>
+<div class="kartu" style="max-width:460px">
+  <p>Status sekarang: <span class="tag">{{ g['status'] }}</span></p>
+  <form class="tumpuk" method="post">
+    <label>Kode (bisa sama dengan kode guru yang pensiun)</label>
+    <input name="kode" value="{{ g['kode'] }}" required>
+    <label>Nama</label>
+    <input name="nama" value="{{ g['nama'] }}" required>
+    <label>NIP (kunci sinkronisasi dengan aplikasi jurnal)</label>
+    <input name="nip" value="{{ g['nip'] or '' }}">
+    <label>Mapel utama</label>
+    <input name="mapel_utama" value="{{ g['mapel_utama'] or '' }}">
+    <label>Status kepegawaian</label>
+    <select name="status">
+      <option value="aktif" {% if g['status']=='aktif' %}selected{% endif %}>aktif</option>
+      <option value="pensiun" {% if g['status']=='pensiun' %}selected{% endif %}>pensiun</option>
+    </select>
+    <p><button type="submit">Simpan</button></p>
+  </form>
+  <p style="color:#444;font-size:13px">
+    Catatan: mengganti kode di sini juga memperbarui tampilan kode pada sel
+    jadwal guru ini. Jika guru bukan penggantinya yang dipensiunkan, jadwalnya
+    tetap tersimpan (akan ditandai di halaman Validasi).
+  </p>
+</div>
+
+<div class="kartu" style="max-width:640px">
+  <h2 style="margin-top:0">Tugas Tambahan — {{ g['kode'] }}</h2>
+  <p style="color:#444;font-size:13px">
+    Semua guru berstatus guru/aktif. Tugas tambahan dicatat per periode aktif.
+    <b>Kepala Sekolah</b> tidak dijadwalkan mengajar dan tidak mendapat piket.
+    <b>Wakil Kepala Sekolah</b> (tim manajemen) tetap mengajar, tetapi tidak
+    mendapat piket.
+  </p>
+  {% if tugas_rows %}
+  <table class="grid" style="margin-bottom:12px">
+    <tr><th>Kategori</th><th>Jam / minggu</th><th>Aksi</th></tr>
+    {% for t in tugas_rows %}
+    <tr>
+      <td style="text-align:left">{{ t.kategori }}</td>
+      <td>{{ t.jam }}</td>
+      <td>
+        <form method="post" action="{{ url_for('admin_guru_tugas', gid=g['id']) }}"
+              onsubmit="return confirm('Hapus tugas tambahan {{ t.kategori }}?')">
+          <input type="hidden" name="aksi" value="hapus">
+          <input type="hidden" name="kategori" value="{{ t.kategori }}">
+          <button type="submit" class="hapus" style="padding:3px 8px">Hapus</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p style="color:#444;font-size:13px">Belum ada tugas tambahan pada periode ini.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('admin_guru_tugas', gid=g['id']) }}"
+        style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <input type="hidden" name="aksi" value="tambah">
+    <div><label>Kategori</label>
+      <select name="kategori" required>
+        {% for k in kategori_list %}
+        <option value="{{ k }}">{{ k }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div><label>Jam / minggu</label>
+      <input name="jam" type="number" min="0" max="40" value="2" required
+             style="width:90px">
+    </div>
+    <button type="submit">Tambah Tugas</button>
+  </form>
+  <p style="color:#444;font-size:12px;margin-top:8px">
+    Kategori <b>Kepala Sekolah</b> dan <b>Wakil Kepala Sekolah</b> otomatis
+    membebaskan guru dari tugas piket. <b>Tim Manajemen Bidang Kurikulum</b>
+    juga mengeluarkan guru dari calon pengawasan TES (panitia tes) — bidang
+    Kesiswaan, Sarpras, dan Humas tetap bisa mengawas. Piket dan penugasan
+    pengawasan guru dihapus otomatis saat kategori tersebut ditambahkan.
+  </p>
+</div>
+{% endblock %}

@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jadwal Pengawas Ruang — SMAN 1 Jepara</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family:'IBM Plex Sans',system-ui,'Segoe UI',Arial,sans-serif; margin:0; background:#fff; color:#111; }
+  button, input { font-family:inherit; }
+  .noprint { margin:12px 20px 0; font-size:13px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .noprint a { color:#111; }
+  .noprint button { background:#111; color:#fff; border:1px solid #111; padding:6px 12px; cursor:pointer; font-size:13px; border-radius:0; }
+  .noprint button:hover { background:#333; }
+  .noprint label { display:inline-flex; align-items:center; gap:6px; margin-left:auto; color:#333; }
+  .noprint input { border:1px solid #111; padding:4px 8px; font-size:12px; width:300px; max-width:60vw; }
+
+  .sheet {  margin:12px auto 32px; }
+  .judul { text-align:center; }
+  .judul h1 { font-size:12pt; font-weight:700; margin:0; letter-spacing:.03em; }
+  .judul .sub { font-size:10.5pt; font-weight:700; margin-top:1mm; text-transform:uppercase; }
+  .judul .periode { font-size:9.5pt; font-weight:700; margin-top:.6mm; text-transform:uppercase; }
+
+  table.jadwal { width:100%; border-collapse:collapse; margin-top:4mm; page-break-inside:avoid; }
+  .jadwal th, .jadwal td { border:.6pt solid #111; padding:1.2mm 1mm; text-align:center; font-size:7.5pt; line-height:1.2; }
+  .jadwal thead th { background:#f3f3f3; font-weight:700; }
+  .jadwal th.col-hari, .jadwal td.hari { text-align:left; white-space:nowrap; padding:1.2mm 2mm; font-weight:500; }
+  .jadwal th.col-waktu, .jadwal td.waktu { white-space:nowrap; font:500 7.2pt 'IBM Plex Mono',monospace; padding:1.2mm 1.5mm; }
+  .jadwal th.col-sesi, .jadwal td.sesi { width:7mm; font:600 7.5pt 'IBM Plex Mono',monospace; }
+  .jadwal td.kode { font:600 7.2pt 'IBM Plex Mono',monospace; white-space:nowrap; }
+  .jadwal td.kosong { color:#888; font:500 7pt 'IBM Plex Mono',monospace; }
+  .jadwal td.tutup { background:#e2e4e8; color:#666; font:500 7pt 'IBM Plex Mono',monospace; }
+  .jadwal tr.hari-akhir td { border-bottom:1.4pt solid #111; }
+  .jadwal tr.hari-awal td.hari { border-bottom:1.4pt solid #111; vertical-align:middle; }
+  .jadwal tbody tr.zebra td:not(.hari) { background:#f2f4f7; }
+
+  .legend { margin-top:4mm; page-break-inside:avoid; }
+  .legend h2 { font-size:8pt; font-weight:700; margin:0 0 1.5mm; }
+  .legend-grid { column-count:6; column-gap:4mm; font-size:6.8pt; line-height:1.35; }
+  .legend-grid div { break-inside:avoid; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .legend-grid .kode { font:600 6.8pt 'IBM Plex Mono',monospace; display:inline-block; width:8mm; }
+
+  .tfoot { display:flex; justify-content:flex-end; margin-top:5mm; page-break-inside:avoid; }
+  .ttd { text-align:left; font-size:8.5pt; min-width:62mm; line-height:1.35; }
+  .ttd .nama { font-weight:700; text-decoration:underline; }
+  .ttd .nip { font-size:8pt; }
+  .sig-space { height:12mm; }
+
+  @page { size:A4 landscape; margin:7mm; }
+  @media print {
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .noprint { display:none; }
+    .sheet { width:auto; margin:0; }
+  }
+</style>
+</head>
+<body>
+{% set default_judul = 'PENILAIAN SUMATIF AKHIR SEMESTER ' ~ (periode.semester|upper ~ ' (PSAS ' ~ periode.semester|upper ~ ')' if periode else '') %}
+<div class="noprint">
+  <a href="{{ url_for('admin_preview') }}">&larr; Pilih cetakan lain</a>
+  <a href="{{ url_for('admin_pengawasan') }}">Papan Pengawasan</a>
+  <a href="{{ url_for('preview_pengawasan') }}">Rekap per Guru</a>
+  <label>
+    Judul Ujian:
+    <input type="text" id="input-judul" value="{{ default_judul|trim }}">
+  </label>
+  <button onclick="window.print()">Cetak / Simpan PDF</button>
+</div>
+
+<div class="sheet">
+  <div class="judul">
+    <h1>JADWAL PENGAWAS RUANG</h1>
+    <div class="sub" id="teks-judul">{{ default_judul|trim }}</div>
+    <div class="periode">
+      {{ sekolah }}{% if periode %} — TAHUN AJARAN {{ periode.tahun_ajaran }}{% endif %}
+    </div>
+    {% if identitas.get('sk_tes_nomor') %}
+    <div style="font-size:8pt;margin-top:.5mm">Nomor SK: {{ identitas.get('sk_tes_nomor') }}</div>
+    {% endif %}
+  </div>
+
+  <table class="jadwal">
+    <thead>
+      <tr>
+        <th class="col-hari" rowspan="2">Hari, Tanggal</th>
+        <th class="col-waktu" rowspan="2">Waktu</th>
+        <th class="col-sesi" rowspan="2">Jam<br>ke-</th>
+        <th colspan="{{ ruang_list|length * per_ruang }}">Ruang</th>
+      </tr>
+      <tr>
+        {% for r in ruang_list %}
+        <th colspan="{{ per_ruang }}">{{ r }}</th>
+        {% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% set ns = namespace(idx=0) %}
+      {% for h in hari_rows %}
+        {% for s in h.sesi %}
+        <tr class="{{ 'hari-awal' if loop.first else '' }} {{ 'hari-akhir' if loop.last else '' }} {{ 'zebra' if (ns.idx % 2) == 1 else '' }}">
+          {% set ns.idx = ns.idx + 1 %}
+          {% if loop.first %}
+          <td class="hari" rowspan="{{ h.sesi|length }}">
+            {{ h.hari }}{% if h.tanggal_label %}<br>{{ h.tanggal_label }}{% endif %}
+          </td>
+          {% endif %}
+          <td class="waktu">{{ s.waktu }}</td>
+          <td class="sesi">{{ s.sesi_no }}</td>
+          {% for codes in s.ruang_sel %}
+            {% set rm = ruang_list[loop.index0] %}
+            {% set is_tutup = slot_tutup and ((h.tanggal, s.sesi_no, rm) in slot_tutup) %}
+            {% if per_ruang == 2 %}
+              {% for i in range(2) %}
+                {% if is_tutup %}
+                <td class="tutup" title="Tidak ada tes">—</td>
+                {% elif i < codes|length %}
+                <td class="kode">{{ codes[i] }}</td>
+                {% else %}
+                <td class="kosong">—</td>
+                {% endif %}
+              {% endfor %}
+            {% else %}
+              {% if is_tutup %}
+              <td class="tutup" title="Tidak ada tes">—</td>
+              {% elif codes %}
+              <td class="kode">{{ codes|join('/') }}</td>
+              {% else %}
+              <td class="kosong">—</td>
+              {% endif %}
+            {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="legend">
+    <h2>Kode Guru:</h2>
+    <div class="legend-grid">
+      {% for g in gurus %}
+      <div><span class="kode">{{ g.kode }}</span>{{ g.nama }}</div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="tfoot">
+    <div class="ttd">
+      <div>{{ identitas.get('sk_tes_tanggal') or identitas.get('ttd_tanggal', 'Jepara, ____________________') }}</div>
+      <div>Kepala Sekolah,</div>
+      <div class="sig-space"></div>
+      <div class="nama">{{ identitas.get('kepala_sekolah', '—') }}</div>
+      <div class="nip">NIP. {{ identitas.get('nip_kepala_sekolah', '—') }}</div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('input-judul').addEventListener('input', function () {
+  document.getElementById('teks-judul').textContent = this.value.trim() || ' ';
+});
+</script>
+</body>
+</html>

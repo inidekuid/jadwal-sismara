@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block title %}Hasil Generate Jadwal{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin_generate') }}">&larr; Ubah parameter</a></p>
+<h1>Pratinjau Hasil Generate</h1>
+<p style="color:#444">Dibuat {{ dibuat }} · seed {{ data.opsi.seed }} ·
+  mode {{ data.opsi.usaha }} ·
+  Senin jam 1 {{ 'dipakai' if data.jam1_senin else 'untuk upacara' }} ·
+  BK: {{ data.bk_tingkat|join(', ') if data.bk_tingkat else 'tidak dijadwalkan' }} ·
+  PJOK: {{ '3 JP penuh (jam 1–6 / 8–10)' if data.pjok_penuh else 'pola biasa' }}</p>
+
+{% if data.sumber %}
+<div class="flash">
+  <b>Jadwal penuh dari referensi {{ data.sumber }}.</b>
+  Plot periode ini identik, sehingga jadwal penuh periode tersebut dipakai
+  sebagai dasar. {{ data.catatan|length }} penyesuaian blok dilakukan otomatis.
+</div>
+{% endif %}
+
+{% if data.pelanggaran %}
+<div class="flash">
+  <b>{{ data.pelanggaran }} sel masih di luar aturan MGMP/PJOK.</b>
+  Jadwal tetap penuh (semua sel terisi). Lihat rekomendasi celah di bawah
+  untuk memilih: pindahkan blok, ubah batas MGMP, atau tukar blok.
+</div>
+{% endif %}
+
+{% if data.info and data.info.kepsek %}
+<div class="flash">
+  <b>{{ data.info.kepsek }} plot Kepala Sekolah diabaikan</b>
+  {% if data.info.kepsek_guru %}(guru {{ data.info.kepsek_guru|join(', ') }}){% endif %}.
+  Pindahkan plot tersebut ke guru lain agar jam kelas tidak kosong.
+</div>
+{% endif %}
+
+{% set st = data.stats %}
+<div class="kartu" style="display:flex;gap:14px;flex-wrap:wrap">
+  <span class="tag">Blok: <b>{{ st.blok }}</b></span>
+  <span class="tag" style="background:#111;color:#fff">
+    Terpasang: <b>{{ st.terpasang }}</b></span>
+  <span class="tag" style="background:#111;color:#fff">
+    Tidak tertempatkan: <b>{{ data.unscheduled|length }}</b> blok</span>
+  {% if data.pelanggaran %}
+  <span class="tag" style="background:#111;color:#fff">
+    Di luar MGMP/PJOK: <b>{{ data.pelanggaran }}</b> sel</span>
+  {% endif %}
+  <span class="tag">Bergeser dari hari prioritas: <b>{{ st.prioritas }}</b> mapel/kelas</span>
+  <span class="tag">Blok di hari yang sama: <b>{{ st.longgar }}</b></span>
+  <span class="tag">Blok terpaksa dipecah: <b>{{ st.dipecah }}</b></span>
+  {% if st.bk %}
+  <span class="tag">BK tersisip: <b>{{ st.bk_terpasang }}</b> / {{ st.bk }}</span>
+  {% endif %}
+  {% if st.percobaan %}
+  <span class="tag">Percobaan: <b>{{ st.percobaan }}</b></span>
+  {% endif %}
+</div>
+
+<div class="flash">
+  <b>Tentang hari prioritas.</b> Beban mapel kelompok Selasa dan Rabu di data
+  plot melebihi kapasitas 10 JP per hari (mis. kelompok Rabu 18–24 JP per
+  kelas), sehingga sebagian mapel pasti bergeser ke hari lain. Angka
+  “bergeser dari hari prioritas” menunjukkan jumlah mapel/kelas yang belum
+  mendapat hari prioritasnya, bukan kesalahan jadwal.
+</div>
+
+{% if data.bentrok.guru or data.bentrok.kelas %}
+<div class="flash">
+  <b>Masih ada bentrok.</b> Jangan terapkan hasil ini; coba seed lain atau
+  tingkat usaha yang lebih tinggi.
+</div>
+{% else %}
+<div class="flash">
+  <b>Tidak ada bentrok guru maupun bentrok kelas.</b>
+</div>
+{% endif %}
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <form method="post" action="{{ url_for('admin_generate_terapkan') }}"
+        onsubmit="return confirm('Terapkan hasil generate? Jadwal periode aktif akan diganti.')">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit">Terapkan ke Jadwal</button>
+  </form>
+  <form method="post" action="{{ url_for('admin_generate_batal') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit" class="hapus">Batal</button>
+  </form>
+  <span style="flex:1"></span>
+  <a class="tombol putih" href="{{ url_for('admin_generate') }}">Coba Parameter Lain</a>
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Ringkasan per kelas</h2>
+  <div style="overflow-x:auto">
+  <table class="grid">
+    <tr><th>Kelas</th><th>Butuh (JP)</th><th>Terisi</th>
+        <th>Sisa JP</th><th>Sisa slot</th><th>Keterangan</th></tr>
+    {% for r in data.ringkas %}
+    <tr>
+      <td><b>{{ r.kelas }}</b></td>
+      <td>{{ r.butuh }}</td>
+      <td>{{ r.terisi }}</td>
+      <td {% if r.butuh - r.terisi %}style="font-weight:700"{% endif %}>
+        {{ r.butuh - r.terisi }}</td>
+      <td>{{ r.sisa_slot }}</td>
+      <td style="text-align:left;font-size:12px">
+        {% if data.sisa_per_kelas.get(r.kelas) %}
+          {% for u in data.sisa_per_kelas[r.kelas] %}
+            <div>{{ u.mapel_nama }} {{ u.size }} JP ({{ u.guru_kode }})</div>
+          {% endfor %}
+        {% else %}<span style="font-weight:600">lengkap</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <p style="margin:8px 0 0;color:#444;font-size:13px">
+    Sisa slot adalah slot kosong yang tidak terpakai. Bila angka ini lebih
+    besar dari sisa JP, berarti waktu kelas masih longgar (normal).
+  </p>
+</div>
+
+{% if data.rekomendasi %}
+<div class="kartu">
+  <h2 style="margin-top:0">Rekomendasi celah &amp; penempatan</h2>
+  <p style="color:#444;font-size:13px">
+    Saran untuk sel yang masih di luar aturan atau blok yang belum
+    tertempatkan. Pilih salah satu: pindahkan ke slot yang disarankan,
+    longgarkan aturan MGMP, atau tukar blok dengan kelas lain.
+  </p>
+  <div style="overflow-x:auto">
+  <table class="grid">
+    <tr><th>Kelas</th><th>Mapel</th><th>Guru</th><th>JP</th>
+        <th>Masalah</th><th>Rekomendasi</th></tr>
+    {% for r in data.rekomendasi %}
+    <tr>
+      <td><b>{{ r.kelas }}</b></td>
+      <td style="text-align:left">{{ r.mapel }}</td>
+      <td>{{ r.guru }}</td>
+      <td>{{ r.ukuran }}</td>
+      <td style="text-align:left;font-size:12px">{{ r.masalah }}</td>
+      <td style="text-align:left;font-size:12px">
+        {{ r.saran }}
+        {% if r.opsi %}
+        <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
+          {% for o in r.opsi %}<span class="tag">{{ o.hari }} jam {{ o.jam }}</span>{% endfor %}
+        </div>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% if data.catatan %}
+  <details style="margin-top:10px;font-size:12px;color:#444">
+    <summary>Penyesuaian otomatis ({{ data.catatan|length }})</summary>
+    <ul style="margin:6px 0 0">
+      {% for c in data.catatan %}<li>{{ c }}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</div>
+{% else %}
+<div class="kartu">
+  <h2 style="margin-top:0">Rekomendasi celah &amp; penempatan</h2>
+  <p style="margin:0"><b>Tidak ada celah.</b> Semua blok tertempatkan dan
+     tidak ada sel yang di luar aturan MGMP/PJOK.</p>
+</div>
+{% endif %}
+
+{% if data.unscheduled %}
+<div class="kartu">
+  <h2 style="margin-top:0">Blok yang belum tertempatkan</h2>
+  <p style="color:#444;font-size:13px">
+    Blok ini tidak muat karena kelas sudah penuh atau gurunya sudah terpakai
+    pada semua slot yang cocok. Perbaiki plot, longgarkan aturan hari, atau
+    coba seed/tingkat usaha lain (hasil tiap seed berbeda).
+  </p>
+  <div style="overflow-x:auto">
+  <table class="grid">
+    <tr><th>Kelas</th><th>Mapel</th><th>Guru</th><th>Ukuran</th>
+        <th>Hari prioritas</th></tr>
+    {% for u in data.unscheduled %}
+    <tr>
+      <td>{{ u.kelas }}</td>
+      <td style="text-align:left">{{ u.mapel_nama }}</td>
+      <td>{{ u.guru_kode }}</td>
+      <td>{{ u.size }} JP</td>
+      <td>{{ u.prior or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <form method="post" action="{{ url_for('admin_generate_terapkan') }}"
+        onsubmit="return confirm('Terapkan hasil generate? Jadwal periode aktif akan diganti.')">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit">Terapkan ke Jadwal</button>
+  </form>
+  <form method="post" action="{{ url_for('admin_generate_batal') }}">
+    <input type="hidden" name="token" value="{{ token }}">
+    <button type="submit" class="hapus">Batal</button>
+  </form>
+</div>
+{% endblock %}

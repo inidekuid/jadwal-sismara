@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Kelas{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
+<h1>3. Manajemen Kelas (Rombel)</h1>
+<p><span class="tag">Langkah 4 dari 7</span>
+  <span style="color:#444;font-size:13px">Kelas dipakai bersama semua periode; plot &amp; jadwal terpisah per periode.</span></p>
+
+<div class="kartu" style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+  <div style="flex:1;min-width:240px">
+    <b>Batas kelas</b><br>
+    <span style="color:#444;font-size:13px">
+      Maksimal {{ maks_tingkat }} kelas per jenjang · total {{ total }} / {{ maks_total }} kelas
+    </span>
+  </div>
+  {% for t in ['X','XI','XII'] %}
+  <span class="tag">{{ t }}: {{ jumlah_tingkat.get(t,0) }} / {{ maks_tingkat }}</span>
+  {% endfor %}
+</div>
+
+<div class="kartu">
+  {% if bisa_tambah %}
+  <form method="post" action="{{ url_for('admin_kelas_tambah') }}" class="tumpuk"
+        style="display:flex;gap:10px;align-items:end">
+    <div><label>Tambah kelas tingkat</label>
+      <select name="tingkat">
+        {% for t in ['X','XI','XII'] %}
+        <option value="{{ t }}"
+                {% if t not in tersedia %}disabled{% endif %}
+                {% if tersedia and t == tersedia[0] %}selected{% endif %}>
+          {{ t }} — {{ jumlah_tingkat.get(t,0) }} / {{ maks_tingkat }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit">Tambah</button>
+    <span style="color:#444">nomor kelas mengisi nomor terkecil yang kosong (1–{{ maks_tingkat }})</span>
+  </form>
+  {% else %}
+  <div class="flash" style="margin:0">
+    <b>Penambahan kelas ditutup.</b>
+    {% if total >= maks_total %}
+      Total kelas sudah mencapai batas {{ maks_total }}.
+    {% else %}
+      Setiap jenjang sudah mencapai batas {{ maks_tingkat }} kelas.
+    {% endif %}
+    Hapus kelas terlebih dahulu untuk menambah yang baru.
+  </div>
+  {% endif %}
+</div>
+
+<div class="kartu">
+  <table class="grid">
+    <tr><th>Kode</th><th>Tingkat</th><th>Nomor</th><th>Sel jadwal</th><th>Plot</th><th>Aksi</th></tr>
+    {% for k in kelas %}
+    <tr>
+      <td><b>{{ k.kode }}</b></td>
+      <td>{{ k.tingkat }}</td>
+      <td>{{ k.nomor }}</td>
+      <td>{{ k.jadwal_n }}</td>
+      <td>{{ k.plot_n }}</td>
+      <td>
+        <form method="post" action="{{ url_for('admin_kelas_hapus', rid=k.id) }}"
+              onsubmit="return confirm('Hapus kelas {{ k.kode }}?\n\nPlot: {{ k.plot_n }} baris\nSel jadwal: {{ k.jadwal_n }} sel\n\nPlot dan jadwal kelas ini di SEMUA periode ikut dihapus. Tindakan ini tidak bisa dibatalkan.')">
+          <button type="submit" class="hapus" style="padding:4px 10px">Hapus</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p style="margin:10px 0 0;color:#444;font-size:13px">
+    <b>Menu hapus</b> menghapus kelas beserta seluruh plot mingguan dan sel
+    jadwal kelas tersebut di semua periode. Pratinjau generate yang belum
+    diterapkan juga dibersihkan. Guru yang kehilangan plot akan dihitung ulang
+    beban jamnya.
+  </p>
+</div>
+
+<div class="kartu">
+  <a class="tombol" href="{{ url_for('admin_plot') }}">
+    Lanjut ke Langkah 5: Plot Mingguan →
+  </a>
+</div>
+{% endblock %}

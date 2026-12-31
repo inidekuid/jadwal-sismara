@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Menu Admin{% endblock %}
+{% block isi %}
+<style>
+  .alur { display:flex; gap:14px; align-items:center; }
+  .alur .no {
+    width:38px; height:38px; flex:0 0 38px; border-radius:0;
+    display:flex; align-items:center; justify-content:center;
+    font:800 16px 'IBM Plex Mono',monospace; color:#444; background:#f3f3f3;
+    border:1px solid #d4d4d4;
+  }
+  .alur.selesai .no { background:#111; color:#fff; border-color:#111; }
+  .alur.sebagian .no {
+    background:repeating-linear-gradient(135deg,#ececec 0 3px,#fff 3px 6px);
+    color:#111; border-color:#111;
+  }
+  .alur .isi { flex:1; min-width:0; }
+  .bar-bg2 { background:#e5e5e5; border-radius:0; height:14px; overflow:hidden; }
+  .bar-fill2 { background:#111; height:14px; }
+</style>
+
+<h1>Menu Admin</h1>
+
+<div class="kartu" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+  <div style="flex:1;min-width:240px">
+    <div style="color:#444;font-size:13px">PERIODE AKTIF</div>
+    {% if periode %}
+    <div style="font-size:22px;font-weight:800;color:#111">
+      {{ periode.tahun_ajaran }} — {{ periode.semester }}
+    </div>
+    {% else %}
+    <div style="font-size:18px;font-weight:700;color:#111">Belum diatur</div>
+    {% endif %}
+  </div>
+  <a class="tombol" href="{{ url_for('admin_periode') }}">Kelola Periode &amp; Identitas SK</a>
+</div>
+
+<div class="kartu">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <b>Progres alur kerja: {{ selesai }} / {{ langkah|length }} langkah selesai</b>
+    {% if berikut %}
+    <a class="tombol" href="{{ berikut.buka }}">
+      Lanjut: {{ berikut.no }}. {{ berikut.nama }} →
+    </a>
+    {% else %}
+    <a class="tombol" href="{{ url_for('admin_validasi') }}">
+      Semua terisi — jalankan Validasi →
+    </a>
+    {% endif %}
+  </div>
+  <div class="bar-bg2" style="margin-top:10px">
+    <div class="bar-fill2" style="width:{{ (selesai / langkah|length * 100) | int }}%"></div>
+  </div>
+  <p style="margin:8px 0 0;color:#444;font-size:13px">
+    Ikuti urutan dari atas ke bawah. Angka & status dihitung dari periode aktif saja.
+  </p>
+</div>
+
+{% for l in langkah %}
+<div class="kartu alur {{ 'selesai' if l.status == 2 else ('sebagian' if l.status == 1 else 'belum') }}">
+  <div class="no">{{ l.no }}</div>
+  <div class="isi">
+    <div style="font-weight:700;color:#111">{{ l.nama }}</div>
+    <div style="color:#444;font-size:13px">{{ l.ket }}</div>
+  </div>
+  {% if l.status == 2 %}
+  <span class="tag" style="background:#111;color:#fff">selesai</span>
+  {% elif l.status == 1 %}
+  <span class="tag">sebagian</span>
+  {% else %}
+  <span class="tag" style="background:#f3f3f3;color:#444">belum</span>
+  {% endif %}
+  <a class="tombol putih" href="{{ l.buka }}">Buka</a>
+</div>
+{% endfor %}
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <b style="flex:1;min-width:220px">Otomatisasi jadwal
+    <div style="color:#444;font-size:13px;font-weight:400">
+      Bentuk blok 2/3/4/5 JP, prioritas hari, dan aturan MGMP per mapel.
+    </div>
+  </b>
+  <a class="tombol" href="{{ url_for('admin_generate') }}">Generate Jadwal Otomatis</a>
+  <a class="tombol putih" href="{{ url_for('admin_aturan') }}">Aturan Hari &amp; MGMP</a>
+</div>
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <b style="flex:1;min-width:220px">Pemeriksaan &amp; hasil</b>
+  <a class="tombol" href="{{ url_for('admin_validasi') }}">Validasi Jadwal</a>
+  <a class="tombol putih" href="{{ url_for('admin_preview') }}">Preview &amp; Cetak</a>
+  <a class="tombol" href="{{ url_for('admin_pengawasan') }}">Pengawasan TES</a>
+</div>
+
+<div class="kartu" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+  <div style="flex:1;min-width:260px">
+    <div style="font-weight:700;color:#111">Integrasi MCKS / Jurnal</div>
+    <div style="color:#444;font-size:13px;margin-top:4px">
+      Token API:
+      {% if sync_token_set %}
+      <span class="tag" style="background:#111;color:#fff">Aktif</span>
+      {% else %}
+      <span class="tag" style="background:#f3f3f3;color:#444">Belum dibuat</span>
+      {% endif %}
+      &middot;
+      Guru aktif tanpa NIP:
+      <strong>{{ guru_tanpa_nip }}</strong>
+    </div>
+    {% if sync_token_set %}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
+      <input id="syncTokenBox" type="password" readonly value="{{ sync_token }}"
+             style="font-family:monospace;font-size:12px;padding:6px 8px;min-width:240px;max-width:340px;flex:1"
+             aria-label="Token sinkronisasi API">
+      <button type="button" class="putih" id="btnToggleSyncToken">Lihat</button>
+      <button type="button" class="putih" id="btnCopySyncToken">Salin Token</button>
+    </div>
+    <div style="color:#666;font-size:12px;margin-top:4px">
+      Salin token ini lalu tempel di <b>MCKS &rarr; Sinkronisasi Jadwal &rarr; Pengaturan Token &amp; Koneksi</b>.
+    </div>
+    {% endif %}
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <a class="tombol putih" href="{{ url_for('admin_guru') }}">Kelola Guru &amp; NIP</a>
+    <form method="post" action="{{ url_for('admin_sinkron_token') }}" style="margin:0"
+          {% if sync_token_set %}onsubmit="return confirm('Rotasi token akan mengganti token aktif saat ini. Anda perlu memperbarui token baru di MCKS. Lanjutkan?')"{% endif %}>
+      <button type="submit">{{ 'Rotasi Token' if sync_token_set else 'Generate Token' }}</button>
+    </form>
+  </div>
+</div>
+{% if sync_token_set %}
+<script>
+(function() {
+  var box = document.getElementById('syncTokenBox');
+  var btnToggle = document.getElementById('btnToggleSyncToken');
+  var btnCopy = document.getElementById('btnCopySyncToken');
+  if (btnToggle && box) {
+    btnToggle.addEventListener('click', function() {
+      var show = box.type === 'password';
+      box.type = show ? 'text' : 'password';
+      btnToggle.textContent = show ? 'Sembunyikan' : 'Lihat';
+    });
+  }
+  if (btnCopy && box) {
+    btnCopy.addEventListener('click', function() {
+      var val = box.value;
+      var done = function() {
+        btnCopy.textContent = 'Tersalin!';
+        setTimeout(function() { btnCopy.textContent = 'Salin Token'; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(val).then(done).catch(function() {
+          box.type = 'text'; box.select(); document.execCommand('copy'); box.type = 'password'; done();
+        });
+      } else {
+        box.type = 'text'; box.select(); document.execCommand('copy'); box.type = 'password'; done();
+      }
+    });
+  }
+})();
+</script>
+{% endif %}
+
+<div class="kartu" style="max-width:360px">
+  <h2 style="margin-top:0">Ganti Password Admin</h2>
+  <form method="post" action="{{ url_for('admin_password') }}" class="tumpuk">
+    <label>Password baru (min 6 karakter)</label>
+    <input name="password" type="password" required>
+    <p><button type="submit">Simpan password</button></p>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,935 @@
+{% extends "base.html" %}
+{% block title %}Pengawasan TES{% endblock %}
+{% block isi %}
+<style>
+  .peng-wrap { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .peng-main { flex:999 1 560px; min-width:0; }
+  .peng-side { flex:0 0 320px; min-width:280px; border:1px solid #111; background:#fff; }
+  .peng-form { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:flex-end; }
+  .peng-form > div { flex:1 1 220px; min-width:180px; }
+  .peng-form label { display:block; font-weight:600; margin-bottom:3px; }
+  .peng-form input, .peng-form select, .peng-form textarea {
+    width:100%; border:1px solid #111; border-radius:0; padding:6px;
+    font-family:inherit; font-size:13px; background:#fff; color:#111;
+  }
+  .peng-form textarea { min-height:78px; resize:vertical; }
+  .daytabs { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 10px; }
+  .daytab { height:34px; padding:0 14px; border:1px solid #111; background:#fff; color:#111; font-size:13px; cursor:pointer; }
+  .daytab.on { background:#111; color:#fff; }
+  .stats { display:flex; flex-wrap:wrap; border:1px solid #111; margin-bottom:10px; }
+  .stat { flex:1 1 120px; padding:8px 12px; border-right:1px solid #d4d4d4; }
+  .stat:last-child { border-right:0; }
+  .stat .k { font-size:12px; color:#444; }
+  .stat .v { font:600 18px 'IBM Plex Mono',monospace; }
+  table.peng { width:100%; border-collapse:collapse; background:#fff; border:1px solid #111; }
+  table.peng th, table.peng td { border:1px solid #d4d4d4; padding:6px; vertical-align:top; }
+  table.peng th { background:#111; color:#fff; font-size:12px; text-align:center; }
+  table.peng td.ruang { background:#f3f3f3; font:600 13px 'IBM Plex Mono',monospace; text-align:center; width:90px; }
+  table.peng th small { display:block; font-weight:400; font-size:10px; }
+  table.peng th .th-ujian { color:#bbb; margin-top:2px; font-size:9px; }
+  button.sel { width:100%; min-height:56px; border:0; border-radius:0; background:#fff; color:#111; cursor:pointer; font:600 12px 'IBM Plex Mono',monospace; padding:6px; }
+  button.sel:hover { background:#f2f2f2; }
+  button.sel.empty { background:repeating-linear-gradient(135deg,#ececec 0 3px,#fff 3px 6px); color:#555; font-weight:400; }
+  button.sel.closed { background:#e2e4e8; color:#666; font-weight:500; }
+  button.sel.sel { box-shadow:inset 0 0 0 2px #fff, inset 0 0 0 4px #111; }
+  button.sel.hl { background:#fff3a8; color:#111; }
+  .viewbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; margin:12px 0 8px; }
+  .viewtabs { display:flex; gap:4px; }
+  .viewtabs button { height:32px; padding:0 12px; border:1px solid #111; background:#fff; color:#111; font-size:12px; cursor:pointer; }
+  .viewtabs button.on { background:#111; color:#fff; }
+  .hlbox { display:flex; align-items:center; gap:6px; font-size:12px; }
+  .hlbox input { border:1px solid #111; padding:5px 8px; width:130px; font:600 12px 'IBM Plex Mono',monospace; text-transform:uppercase; }
+  .grid-scroll { overflow:auto; border:1px solid #111; max-height:72vh; }
+  table.peng.master th { position:sticky; top:0; z-index:3; padding:4px 3px; font-size:11px; min-width:44px; }
+  table.peng.master td { padding:0; }
+  table.peng.master td.m-hari { position:sticky; left:0; z-index:2; background:#f3f3f3; font-size:11px; font-weight:600; padding:4px 6px; white-space:nowrap; min-width:110px; border-right:1px solid #111; }
+  table.peng.master td.m-sesi { position:sticky; left:110px; z-index:2; background:#fafafa; font:600 11px 'IBM Plex Mono',monospace; padding:4px 6px; white-space:nowrap; text-align:center; border-right:2px solid #111; }
+  table.peng.master th.m-sticky-h { left:0; z-index:4; min-width:110px; }
+  table.peng.master th.m-sticky-s { left:110px; z-index:4; }
+  table.peng.master button.sel { min-height:38px; padding:3px 2px; font-size:11px; line-height:1.25; }
+  table.peng.master tr.m-zebra td.m-sesi { background:#eef1f5; }
+  table.peng.master tr.m-zebra button.sel:not(.hl):not(.empty) { background:#f4f6f9; }
+  table.peng.master tr.m-zebra button.sel:not(.hl):not(.empty):hover { background:#e6ebf2; }
+  table.peng.master tr.m-hari-akhir td { border-bottom:2px solid #111; }
+  .peng-side .ph { padding:12px 14px; border-bottom:1px solid #111; display:flex; justify-content:space-between; gap:8px; }
+  .peng-side .pt { font-weight:700; }
+  .peng-side .ps { font-size:12px; color:#444; }
+  .peng-side .plabel { padding:8px 14px 4px; font-size:11px; color:#444; text-transform:uppercase; letter-spacing:.04em; }
+  .peng-side .prow { padding:9px 14px; border-top:1px solid #e5e5e5; font-size:13px; display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .peng-side .phelp { padding:12px 14px; font-size:13px; color:#333; }
+  .xbtn { width:28px; height:28px; border:1px solid #111; background:#fff; color:#111; cursor:pointer; }
+  .opt { display:flex; width:100%; gap:8px; align-items:center; padding:9px 14px; border:0; border-top:1px solid #e5e5e5; background:#fff; color:#111; cursor:pointer; text-align:left; }
+  .opt:hover:not(:disabled) { background:#f2f2f2; }
+  .opt:disabled { color:#666; cursor:not-allowed; }
+  .opt .code { font:600 13px 'IBM Plex Mono',monospace; width:38px; }
+  .opt .nama { flex:1; font-size:13px; }
+  .opt .note { font-size:11px; white-space:nowrap; }
+  .legend { margin-top:8px; font-size:12px; color:#444; }
+  #hari-editor { display:flex; flex-direction:column; gap:8px; }
+  .hblok { border:1px solid #111; background:#fff; padding:10px 12px; }
+  .hkepala { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; }
+  .hkepala .hnomor { font:700 13px 'IBM Plex Mono',monospace; }
+  .hkepala input[type=date] { border:1px solid #111; padding:5px 6px; font-family:inherit; font-size:13px; background:#fff; color:#111; }
+  .hkepala .hlabel { font-size:12px; color:#444; flex:1; min-width:120px; }
+  .sbaris { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px; }
+  .sbaris input { border:1px solid #111; padding:5px 6px; font-family:inherit; font-size:13px; background:#fff; color:#111; }
+  .sbaris .s-nama { width:150px; }
+  .sbaris .s-mulai, .sbaris .s-selesai { width:108px; }
+  .sdash { color:#444; }
+  .hblok button, #tambah-hari { border:1px solid #111; background:#fff; color:#111; cursor:pointer; font-size:12px; padding:5px 10px; }
+  .hblok button:hover, #tambah-hari:hover { background:#f2f2f2; }
+  .s-hapus { font-weight:700; }
+  @media (max-width:1000px) {
+    .peng-main, .peng-side { flex:1 1 100%; width:100%; }
+    .peng-side { max-width:720px; }
+  }
+</style>
+
+<p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
+<h1>Pengawasan TES</h1>
+<p style="color:#444">
+  Atur ruang, lalu hari &amp; sesi — jumlah sesi dan jam setiap hari boleh
+  berbeda. Setelah parameter disimpan, generate penugasan lalu klik sel grid
+  untuk mengubah pengawas secara manual.
+</p>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Parameter pengawasan</h2>
+  <form method="post" id="form-pengawasan" class="peng-form"
+        action="{{ url_for('admin_pengawasan_simpan') }}">
+    <input type="hidden" name="hari_json" id="hari_json" value="">
+    <input type="hidden" name="catatan_ai" id="hidden_catatan_ai" value="{{ setting.catatan_ai }}">
+    <input type="hidden" name="aturan_ai_json" id="aturan_ai_json" value="">
+    <div>
+      <label for="ruang">Ruang tersedia</label>
+      <input id="ruang" name="ruang" value="{{ setting_teks.ruang }}"
+             placeholder="R1, R2, R3, R4" required>
+      <small style="color:#555">Pisahkan dengan koma.</small>
+    </div>
+    <div style="flex:1 1 100%">
+      <label>Hari &amp; sesi pelaksanaan</label>
+      <div id="hari-editor"></div>
+      <div style="margin-top:8px">
+        <button type="button" id="tambah-hari">+ Tambah hari</button>
+      </div>
+      <small style="color:#555;display:block;margin-top:4px">
+        Setiap hari punya daftar sesinya sendiri — bisa 1, 2, atau 3 sesi
+        dengan jam berbeda. Hari baru menyalin sesi hari sebelumnya agar
+        tinggal disesuaikan. Tanggal tidak boleh dobel.
+      </small>
+    </div>
+    <div>
+      <label for="mode">Jumlah pengawas per ruang</label>
+      <select id="mode" name="mode">
+        <option value="single" {% if setting.mode == 'single' %}selected{% endif %}>Single (1 guru)</option>
+        <option value="pasangan" {% if setting.mode == 'pasangan' %}selected{% endif %}>Berpasangan (2 guru)</option>
+      </select>
+      <label for="pool" style="margin-top:10px">Peserta pengawasan</label>
+      <select id="pool" name="pool">
+        <option value="reguler" {% if setting.pool == 'reguler' %}selected{% endif %}>Guru reguler (tanpa kepsek/manajemen)</option>
+        <option value="semua" {% if setting.pool == 'semua' %}selected{% endif %}>Semua guru aktif</option>
+      </select>
+    </div>
+    <div style="flex:0 1 180px">
+      <label for="metode">Metode generate</label>
+      <select id="metode" name="metode">
+        <option value="merata" {% if setting.metode != 'siklik' %}selected{% endif %}>Pemerataan beban</option>
+        <option value="siklik" {% if setting.metode == 'siklik' %}selected{% endif %}>Rotasi siklik (counter-rotating)</option>
+      </select>
+      <label for="seed" style="margin-top:10px">Seed generate</label>
+      <input id="seed" name="seed" type="number" min="1" value="{{ setting.seed }}">
+      <label style="display:flex;gap:6px;align-items:center;margin-top:10px;font-weight:400">
+        <input type="checkbox" name="ganti" value="1" {% if setting.ganti %}checked{% endif %} style="width:auto">
+        Ganti semua
+      </label>
+    </div>
+    <div style="flex:1 1 100%; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+      <button type="submit" formaction="{{ url_for('admin_pengawasan_simpan') }}">Simpan Parameter</button>
+      <button type="submit" formaction="{{ url_for('admin_pengawasan_generate') }}"
+              style="background:#111">Generate Pengawasan</button>
+      <button type="submit" formaction="{{ url_for('admin_pengawasan_kosongkan') }}"
+              formnovalidate
+              onclick="return confirm('Hapus semua penugasan pengawasan TES?')"
+              style="background:#fff;color:#111;border:1px solid #111">Kosongkan Semua</button>
+      {% if setting.hari %}
+      <a class="tombol putih" style="margin-left:auto"
+         href="{{ url_for('preview_pengawasan_jadwal') }}">Cetak Jadwal Pengawas</a>
+      <a class="tombol putih"
+         href="{{ url_for('preview_pengawasan') }}">Rekap per Guru</a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Aturan Khusus (AI + Review)</h2>
+  <p style="color:#444;font-size:13px;margin-top:0">
+    Tulis permintaan khusus dalam bahasa Indonesia, klik <b>Analisis Aturan (AI)</b>,
+    lalu periksa daftar aturan di bawah sebelum menekan <b>Generate Pengawasan</b>.
+    Solver deterministik tetap berjalan dan mematuhi aturan yang dicentang aktif.
+  </p>
+  <div class="peng-form">
+    <div style="flex:1 1 100%">
+      <label for="catatan_ai">Permintaan / catatan khusus</label>
+      <textarea id="catatan_ai" placeholder="Contoh: A1 dan A2 tidak bisa mengawas tanggal 2026-11-24. E3 jangan ditaruh di sesi 3. R1 maksimal mengawas 5 kali.">{{ setting.catatan_ai }}</textarea>
+    </div>
+    <div style="flex:1 1 100%">
+      <details style="font-size:13px">
+        <summary style="cursor:pointer;font-weight:600">Pengaturan Koneksi AI (Multi-Platform OpenAI-Compatible)</summary>
+        <div class="peng-form" style="margin-top:10px">
+          <div>
+            <label for="ai_provider">Platform / Provider</label>
+            <select id="ai_provider">
+              {% for k, p in ai_presets.items() %}
+              <option value="{{ k }}" {% if ai_cfg.provider == k %}selected{% endif %}>{{ p.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="ai_base_url">Base URL</label>
+            <input id="ai_base_url" value="{{ ai_cfg.base_url }}" placeholder="http://localhost:20128/v1">
+          </div>
+          <div>
+            <label for="ai_model">Model / Combo</label>
+            <input id="ai_model" list="ai-model-list" value="{{ ai_cfg.model }}" placeholder="auto">
+            <datalist id="ai-model-list"></datalist>
+          </div>
+          <div>
+            <label for="ai_api_key">API Key <span id="ai-key-req" style="font-weight:400;color:#555">(opsional untuk lokal)</span></label>
+            <input id="ai_api_key" type="password" value="{{ ai_cfg.api_key }}" placeholder="kosongkan jika tidak perlu">
+          </div>
+          <div style="flex:1 1 100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <button type="button" id="btn-ai-tes" class="tombol putih">Tes Koneksi &amp; Cek Combo</button>
+            <span id="ai-tes-info" style="font-size:12px;color:#444"></span>
+          </div>
+          <div id="ai-combo-list" style="flex:1 1 100%;display:none;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px"></div>
+        </div>
+      </details>
+    </div>
+    <div style="flex:1 1 100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button type="button" id="btn-ai-analisis">Analisis Aturan (AI)</button>
+      <button type="button" id="btn-ai-simpan" class="tombol putih">Simpan Aturan</button>
+      <button type="button" id="btn-ai-kosong" class="tombol putih">Hapus Semua Aturan</button>
+      <span id="ai-status" style="font-size:13px;color:#444"></span>
+    </div>
+    <div style="flex:1 1 100%" id="ai-review-wrap"></div>
+  </div>
+</div>
+
+{% if not setting.hari %}
+<div class="flash">
+   Klik <b>+ Tambah hari</b>, isi tanggal &amp; sesinya, lalu simpan/generate.
+</div>
+{% else %}
+<div class="peng-wrap">
+  <div class="peng-main">
+    <div class="stats">
+      <div class="stat"><div class="k">Total slot aktif</div><div class="v" id="stat-total">0</div></div>
+      <div class="stat"><div class="k">Slot terisi</div><div class="v" id="stat-isi">0</div></div>
+      <div class="stat"><div class="k">Slot kosong</div><div class="v" id="stat-kosong">0</div></div>
+      <div class="stat"><div class="k">Tidak ada tes</div><div class="v" id="stat-tutup">0</div></div>
+      <div class="stat"><div class="k">Guru peserta</div><div class="v" id="stat-guru">0</div></div>
+    </div>
+    <details style="margin-bottom:10px;border:1px solid #111;padding:8px 12px;background:#fff;font-size:13px">
+      <summary style="cursor:pointer;font-weight:600">Tutup / Buka Ruang Tanpa Tes (per Sesi)</summary>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px">
+        <select id="tutup-hari" style="border:1px solid #111;padding:5px 8px;font-size:12px"></select>
+        <select id="tutup-sesi" style="border:1px solid #111;padding:5px 8px;font-size:12px"></select>
+        <input id="tutup-ruang" placeholder="mis. R22 atau R12-R33" style="border:1px solid #111;padding:5px 8px;font-size:12px;width:190px">
+        <button type="button" id="btn-tutup-banyak" style="padding:5px 10px;font-size:12px">Tutup Ruang</button>
+        <button type="button" id="btn-buka-banyak" class="tombol putih" style="padding:5px 10px;font-size:12px">Buka Ruang</button>
+        <span id="tutup-status" style="font-size:12px;color:#444"></span>
+      </div>
+    </details>
+    <div class="viewbar">
+      <div class="viewtabs" id="viewtabs">
+        <button type="button" data-view="hari">Per Hari</button>
+        <button type="button" data-view="master">Master Grid (Semua Hari × Ruang)</button>
+      </div>
+      <div class="hlbox">
+        <label for="cari-guru">Sorot guru:</label>
+        <input id="cari-guru" placeholder="kode, mis. S1" autocomplete="off">
+      </div>
+    </div>
+    <div class="daytabs" id="daytabs"></div>
+    <div class="grid-scroll">
+      <table class="peng" id="grid"></table>
+    </div>
+    <p class="legend">Klik sel untuk mengatur pengawas. <b>Berpasangan</b> = maksimal 2 guru per ruang/sesi.
+      <b>Ganti semua</b> akan menghapus penugasan lama sebelum generate.</p>
+  </div>
+  <div class="peng-side" id="panel"></div>
+</div>
+{% endif %}
+
+<script type="application/json" id="data-pengawasan">{{ data|tojson }}</script>
+<script>
+(function () {
+  const DATA = JSON.parse(document.getElementById('data-pengawasan').textContent);
+  const SET = DATA.setting;
+  const HARI = (SET.hari || []).map((h) => ({
+    tanggal: h.tanggal,
+    sesi: (h.sesi || []).map((s) => Object.assign({}, s))
+  }));
+  const RUANG = SET.ruang || [];
+  const PER = SET.mode === 'pasangan' ? 2 : 1;
+  const GURU = {};
+  (DATA.guru || []).forEach((g) => { GURU[g.id] = g; });
+  let ASSIGN = (DATA.assign || []).map((x) => Object.assign({}, x));
+  const sesiHari = (d) => {
+    const h = HARI.find((x) => x.tanggal === d);
+    return h ? h.sesi : [];
+  };
+  const ujianSesi = (d, s) => ((DATA.ujian || {})[d] || {})[String(s)] || [];
+  let hari = (HARI[0] || {}).tanggal || '';
+  let viewMode = (window.localStorage && localStorage.getItem('pengawasan_view')) || 'hari';
+  if (viewMode !== 'hari' && viewMode !== 'master') viewMode = 'hari';
+  let hlKode = '';
+  let sel = null;
+  let pesan = '';
+  let SLOT_TUTUP = Array.isArray(SET.slot_tutup) ? SET.slot_tutup.slice() : [];
+  function isClosed(tgl, sIdx, r) {
+    if (SLOT_TUTUP.some((x) => x.hari === tgl && Number(x.sesi) === Number(sIdx) && x.ruang === r)) {
+      return true;
+    }
+    return (typeof ATURAN_AI !== 'undefined' ? ATURAN_AI : []).some((a) =>
+      a.aktif && a.tipe === 'tutup_ruang' && a.tanggal === tgl &&
+      Number(a.sesi) === Number(sIdx) && (a.ruang || []).includes(r)
+    );
+  }
+
+  const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  function labelTanggal(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return iso || '-';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return NAMA_HARI[d.getDay()] + ', ' + Number(m[3]) + ' ' +
+      NAMA_BULAN[Number(m[2]) - 1] + ' ' + m[1];
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function jamPlus(jam, tambah) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(jam || '');
+    let menit = m ? Number(m[1]) * 60 + Number(m[2]) : 7 * 60 + 30;
+    menit = Math.min(23 * 60 + 59, menit + tambah);
+    return String(Math.floor(menit / 60)).padStart(2, '0') + ':' +
+      String(menit % 60).padStart(2, '0');
+  }
+
+  const el = (id) => document.getElementById(id);
+  const at = (h, s, r) => ASSIGN.filter((a) => a.hari === h && Number(a.sesi) === s && a.ruang === r);
+  const loadOf = (gid) => ASSIGN.filter((a) => Number(a.guru_id) === Number(gid)).length;
+
+  function renderTabs() {
+    const vt = el('viewtabs');
+    if (vt) {
+      vt.querySelectorAll('button[data-view]').forEach((b) => {
+        b.classList.toggle('on', b.dataset.view === viewMode);
+      });
+    }
+    const box = el('daytabs');
+    if (!box) return;
+    box.style.display = viewMode === 'master' ? 'none' : 'flex';
+    box.innerHTML = HARI.map((h) => `<button type="button" class="daytab ${h.tanggal === hari ? 'on' : ''}" data-h="${h.tanggal}">${labelTanggal(h.tanggal)}</button>`).join('');
+    box.querySelectorAll('.daytab').forEach((b) => b.addEventListener('click', () => {
+      hari = b.dataset.h; sel = null; pesan = ''; render();
+    }));
+  }
+
+  function renderStats() {
+    let total = 0, isi = 0, tutup = 0;
+    HARI.forEach((h) => h.sesi.forEach((s, i) => RUANG.forEach((r) => {
+      if (isClosed(h.tanggal, i + 1, r)) {
+        tutup++;
+      } else {
+        total++;
+        if (at(h.tanggal, i + 1, r).length) isi++;
+      }
+    })));
+    if (el('stat-total')) el('stat-total').textContent = total;
+    if (el('stat-isi')) el('stat-isi').textContent = isi;
+    if (el('stat-kosong')) el('stat-kosong').textContent = total - isi;
+    if (el('stat-tutup')) el('stat-tutup').textContent = tutup;
+    if (el('stat-guru')) el('stat-guru').textContent = (DATA.guru || []).length;
+  }
+
+  function cellHtml(tgl, sIdx, r, compact) {
+    if (isClosed(tgl, sIdx, r)) {
+      const selected = sel && sel.hari === tgl && sel.ruang === r && sel.sesi === sIdx;
+      return `<td style="padding:0"><button type="button" class="sel closed${selected ? ' sel' : ''}" data-h="${esc(tgl)}" data-s="${sIdx}" data-r="${esc(r)}" title="Tidak ada jadwal tes">—</button></td>`;
+    }
+    const isi = at(tgl, sIdx, r);
+    const selected = sel && sel.hari === tgl && sel.ruang === r && sel.sesi === sIdx;
+    const isHl = hlKode && isi.some((x) => (x.kode || '').toUpperCase() === hlKode);
+    const cls = (isi.length ? 'sel' : 'sel empty') + (selected ? ' sel' : '') + (isHl ? ' hl' : '');
+    const title = isi.map((x) => x.nama || x.kode).join(', ');
+    const inner = isi.length
+      ? (compact ? isi.map((x) => esc(x.kode)).join('<br>') : esc(isi.map((x) => x.kode).join(' & ')))
+      : '+';
+    return `<td style="padding:0"><button type="button" class="${cls}" data-h="${esc(tgl)}" data-s="${sIdx}" data-r="${esc(r)}" title="${esc(title)}">${inner}</button></td>`;
+  }
+
+  function renderGrid() {
+    const g = el('grid');
+    if (!g) return;
+    g.classList.toggle('master', viewMode === 'master');
+    let html = '';
+    if (viewMode === 'master') {
+      html += `<thead><tr><th class="m-sticky-h">Hari, Tanggal</th><th class="m-sticky-s">Sesi</th>`;
+      RUANG.forEach((r) => { html += `<th>${esc(r)}</th>`; });
+      html += `</tr></thead><tbody>`;
+      let rowIdx = 0;
+      HARI.forEach((h) => {
+        const sesiList = h.sesi || [];
+        const lbl = labelTanggal(h.tanggal);
+        const parts = lbl.split(', ');
+        const hariHtml = parts.length > 1
+          ? `${esc(parts[0])},<br><small style="font-weight:400">${esc(parts[1])}</small>`
+          : esc(lbl);
+        sesiList.forEach((s, i) => {
+          const isLast = i === sesiList.length - 1;
+          const isZebra = (rowIdx % 2) === 1;
+          rowIdx++;
+          html += `<tr class="${isLast ? 'm-hari-akhir ' : ''}${isZebra ? 'm-zebra' : ''}">`;
+          if (i === 0) {
+            html += `<td class="m-hari" rowspan="${sesiList.length}">${hariHtml}</td>`;
+          }
+          html += `<td class="m-sesi" title="${esc(s.nama)}">${i + 1}<br><small style="font-weight:400">${esc(s.mulai)}–${esc(s.selesai)}</small></td>`;
+          RUANG.forEach((r) => { html += cellHtml(h.tanggal, i + 1, r, true); });
+          html += `</tr>`;
+        });
+      });
+      html += `</tbody>`;
+    } else {
+      const SESI = sesiHari(hari);
+      html += `<tr><th>Ruang</th>`;
+      SESI.forEach((s, i) => {
+        const ujian = [...new Set(ujianSesi(hari, i + 1).map((u) => u.mapel))];
+        html += `<th>${esc(s.nama)}<small>${esc(s.mulai)}–${esc(s.selesai)}</small>` +
+          (ujian.length ? `<small class="th-ujian">${esc(ujian.join(', '))}</small>` : '') +
+          `</th>`;
+      });
+      html += `</tr>`;
+      RUANG.forEach((r) => {
+        html += `<tr><td class="ruang">${esc(r)}</td>`;
+        SESI.forEach((s, i) => { html += cellHtml(hari, i + 1, r, false); });
+        html += `</tr>`;
+      });
+    }
+    g.innerHTML = html;
+    g.querySelectorAll('button[data-s]').forEach((b) => {
+      b.addEventListener('click', () => {
+        sel = { hari: b.dataset.h, sesi: Number(b.dataset.s), ruang: b.dataset.r };
+        pesan = '';
+        render();
+      });
+    });
+  }
+
+  function busyOther(gid, targetHari, sesi, ruang) {
+    const x = ASSIGN.find((a) => a.hari === targetHari && Number(a.sesi) === sesi
+                          && Number(a.guru_id) === Number(gid)
+                          && a.ruang !== ruang);
+    return x ? x.ruang : '';
+  }
+
+  function renderPanel() {
+    const p = el('panel');
+    if (!p) return;
+    if (!sel) {
+      p.innerHTML = `<div class="ph"><div><div class="pt">Perlu dipilih</div><div class="ps">Klik salah satu sel grid.</div></div></div>
+        <div class="phelp">Pengawas yang sudah bertugas di ruang lain pada sesi yang sama tidak bisa dipilih lagi.</div>`;
+      return;
+    }
+    const targetHari = sel.hari || hari;
+    const isi = at(targetHari, sel.sesi, sel.ruang);
+    const SESI = sesiHari(targetHari);
+    const sesi = SESI[sel.sesi - 1] || {};
+    let html = `<div class="ph"><div><div class="pt">${sel.ruang} · ${sesi.nama || ('Sesi ' + sel.sesi)}</div>
+      <div class="ps">${labelTanggal(targetHari)} · ${esc(sesi.mulai || '')}–${esc(sesi.selesai || '')}</div></div>
+      <button type="button" class="xbtn" id="tutup">×</button></div>`;
+    const ujian = ujianSesi(targetHari, sel.sesi);
+    if (ujian.length) {
+      html += `<div class="plabel">Ujian sesi ini</div>`;
+      ujian.forEach((u) => {
+        html += `<div class="prow"><span><b>${esc(u.tingkat)}</b> — ${esc(u.mapel)}</span></div>`;
+      });
+    }
+    const tertutup = isClosed(targetHari, sel.sesi, sel.ruang);
+    if (tertutup) {
+      html += `<div class="plabel">Status ruang</div>
+        <div class="phelp">Ruang ini ditandai <b>tidak ada jadwal tes</b> pada sesi ini, sehingga tidak diberi pengawas.</div>
+        <div class="prow"><button type="button" id="btn-toggle-tutup" class="tombol putih" style="width:100%">Aktifkan Kembali Ruang Ini</button></div>`;
+      if (pesan) html += `<div class="prow" style="background:#f2f2f2">${pesan}</div>`;
+      p.innerHTML = html;
+      const tutup = el('tutup'); if (tutup) tutup.addEventListener('click', () => { sel = null; render(); });
+      const bTgl = el('btn-toggle-tutup'); if (bTgl) bTgl.addEventListener('click', () => toggleSlotTutup('buka'));
+      return;
+    }
+    html += `<div class="prow"><button type="button" id="btn-toggle-tutup" class="tombol putih" style="width:100%;font-size:12px">Tandai Tidak Ada Tes di Ruang Ini</button></div>`;
+    html += `<div class="plabel">Pengawas sekarang</div>`;
+    if (!isi.length) {
+      html += `<div class="prow"><span>Belum ada pengawas.</span></div>`;
+    } else {
+      isi.forEach((a) => {
+        html += `<div class="prow"><span><b>${a.kode}</b> ${a.nama || ''}</span>
+          <button type="button" class="xbtn" data-hapus="${a.id}" title="Hapus">×</button></div>`;
+      });
+    }
+    html += `<div class="plabel">Tambah pengawas</div>`;
+    if (isi.length >= PER) {
+      html += `<div class="phelp">Slot sudah penuh (${PER} guru). Hapus salah satu untuk mengganti.</div>`;
+    } else {
+      const daftar = (DATA.guru || []).slice().sort((a, b) => loadOf(a.id) - loadOf(b.id) || a.kode.localeCompare(b.kode));
+      daftar.forEach((g) => {
+        const sudah = isi.some((x) => Number(x.guru_id) === Number(g.id));
+        const bentrok = busyOther(g.id, targetHari, sel.sesi, sel.ruang);
+        let note = loadOf(g.id) + ' tugas';
+        let disabled = sudah || !!bentrok;
+        if (sudah) note = 'terpasang';
+        else if (bentrok) note = 'sesi ini di ' + bentrok;
+        html += `<button type="button" class="opt" data-gid="${g.id}" ${disabled ? 'disabled' : ''}>
+          <span class="code">${g.kode}</span><span class="nama">${g.nama || ''}</span><span class="note">${note}</span></button>`;
+      });
+    }
+    if (pesan) html += `<div class="prow" style="background:#f2f2f2">${pesan}</div>`;
+    p.innerHTML = html;
+    const tutup = el('tutup'); if (tutup) tutup.addEventListener('click', () => { sel = null; render(); });
+    const bTgl = el('btn-toggle-tutup'); if (bTgl) bTgl.addEventListener('click', () => toggleSlotTutup('tutup'));
+    p.querySelectorAll('[data-hapus]').forEach((b) => b.addEventListener('click', () => hapus(Number(b.dataset.hapus))));
+    p.querySelectorAll('.opt').forEach((b) => {
+      if (b.disabled) return;
+      b.addEventListener('click', () => tambah(Number(b.dataset.gid)));
+    });
+  }
+
+  function toggleSlotTutup(aksi) {
+    if (!sel) return;
+    const targetHari = sel.hari || hari;
+    pesan = 'Menyimpan…'; renderPanel();
+    fetch('{{ url_for("admin_pengawasan_api") }}', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: aksi, hari: targetHari, sesi: sel.sesi, ruang: sel.ruang })
+    }).then((r) => r.json().then((d) => ({ ok: r.ok, d: d })))
+      .then((res) => {
+        if (!res.d.ok) { pesan = res.d.pesan || 'Gagal.'; renderPanel(); return; }
+        SLOT_TUTUP = res.d.slot_tutup || [];
+        if (aksi === 'tutup') {
+          ASSIGN = ASSIGN.filter((a) => !(a.hari === targetHari && Number(a.sesi) === sel.sesi && a.ruang === sel.ruang));
+          pesan = 'Ruang ditandai tidak ada tes.';
+        } else {
+          pesan = 'Ruang diaktifkan kembali.';
+        }
+        render();
+      }).catch(() => { pesan = 'Gagal menghubungi server.'; renderPanel(); });
+  }
+
+  function tambah(gid) {
+    if (!sel) return;
+    const targetHari = sel.hari || hari;
+    pesan = 'Menyimpan…'; renderPanel();
+    fetch('{{ url_for("admin_pengawasan_api") }}', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: 'tambah', hari: targetHari, sesi: sel.sesi,
+                             ruang: sel.ruang, guru_id: gid })
+    }).then((r) => r.json().then((d) => ({ ok: r.ok, d: d })))
+      .then((res) => {
+        if (!res.d.ok) { pesan = res.d.pesan || 'Gagal.'; renderPanel(); return; }
+        const g = GURU[gid] || {};
+        ASSIGN.push({ id: res.d.id, hari: targetHari, sesi: sel.sesi, ruang: sel.ruang,
+                      guru_id: gid, urutan: res.d.urutan, kode: g.kode, nama: g.nama });
+        pesan = 'Pengawas ditambahkan.';
+        render();
+      }).catch(() => { pesan = 'Gagal menghubungi server.'; renderPanel(); });
+  }
+
+  function hapus(id) {
+    pesan = 'Menyimpan…'; renderPanel();
+    fetch('{{ url_for("admin_pengawasan_api") }}', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: 'hapus', hari: hari, sesi: sel.sesi,
+                             ruang: sel.ruang, id: id })
+    }).then((r) => r.json().then((d) => ({ ok: r.ok, d: d })))
+      .then((res) => {
+        if (!res.d.ok) { pesan = res.d.pesan || 'Gagal.'; renderPanel(); return; }
+        ASSIGN = ASSIGN.filter((a) => Number(a.id) !== Number(id));
+        pesan = 'Pengawas dihapus.';
+        render();
+      }).catch(() => { pesan = 'Gagal menghubungi server.'; renderPanel(); });
+  }
+
+  // ---- Editor parameter: hari & sesi per hari ----
+  let HEDIT = HARI.map((h) => ({ tanggal: h.tanggal, sesi: h.sesi.map((s) => Object.assign({}, s)) }));
+
+  function renderEditor() {
+    const box = el('hari-editor');
+    if (!box) return;
+    if (!HEDIT.length) {
+      box.innerHTML = '<p style="margin:0;color:#555;font-size:13px">Belum ada hari — klik <b>+ Tambah hari</b>.</p>';
+      return;
+    }
+    box.innerHTML = HEDIT.map((h, i) => `
+      <div class="hblok">
+        <div class="hkepala">
+          <span class="hnomor">${i + 1}.</span>
+          <input type="date" class="h-tgl" data-i="${i}" value="${esc(h.tanggal)}">
+          <span class="hlabel">${labelTanggal(h.tanggal)}</span>
+          <button type="button" class="h-hapus" data-i="${i}">Hapus hari</button>
+        </div>
+        ${h.sesi.map((s, j) => `
+          <div class="sbaris">
+            <input class="s-nama" data-i="${i}" data-j="${j}" placeholder="Sesi ${j + 1}" value="${esc(s.nama)}">
+            <input class="s-mulai" type="time" data-i="${i}" data-j="${j}" value="${esc(s.mulai)}">
+            <span class="sdash">&ndash;</span>
+            <input class="s-selesai" type="time" data-i="${i}" data-j="${j}" value="${esc(s.selesai)}">
+            <button type="button" class="s-hapus" data-i="${i}" data-j="${j}" title="Hapus sesi">&times;</button>
+          </div>`).join('')}
+        <button type="button" class="s-tambah" data-i="${i}">+ Sesi</button>
+      </div>`).join('');
+  }
+
+  function tanggalBerikutnya() {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(HEDIT.length ? HEDIT[HEDIT.length - 1].tanggal : '');
+    if (!m) return '';
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
+      String(d.getDate()).padStart(2, '0');
+  }
+
+  function pasangEditor() {
+    const box = el('hari-editor');
+    const tombolTambah = el('tambah-hari');
+    if (!box || !tombolTambah) return;
+    box.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.dataset.i === undefined) return;
+      const h = HEDIT[Number(t.dataset.i)];
+      if (!h) return;
+      if (t.classList.contains('h-tgl')) {
+        h.tanggal = t.value;
+        const lbl = t.parentElement.querySelector('.hlabel');
+        if (lbl) lbl.textContent = labelTanggal(h.tanggal);
+      } else if (t.dataset.j !== undefined && h.sesi[Number(t.dataset.j)]) {
+        const s = h.sesi[Number(t.dataset.j)];
+        if (t.classList.contains('s-nama')) s.nama = t.value;
+        else if (t.classList.contains('s-mulai')) s.mulai = t.value;
+        else if (t.classList.contains('s-selesai')) s.selesai = t.value;
+      }
+    });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const h = HEDIT[Number(b.dataset.i)];
+      if (!h) return;
+      if (b.classList.contains('s-tambah')) {
+        const mulai = h.sesi.length ? (h.sesi[h.sesi.length - 1].selesai || '07:30') : '07:30';
+        h.sesi.push({ nama: 'Sesi ' + (h.sesi.length + 1), mulai: mulai, selesai: jamPlus(mulai, 120) });
+        renderEditor();
+      } else if (b.classList.contains('s-hapus')) {
+        h.sesi.splice(Number(b.dataset.j), 1);
+        renderEditor();
+      } else if (b.classList.contains('h-hapus')) {
+        HEDIT.splice(Number(b.dataset.i), 1);
+        renderEditor();
+      }
+    });
+    tombolTambah.addEventListener('click', () => {
+      const sesi = HEDIT.length
+        ? HEDIT[HEDIT.length - 1].sesi.map((s) => Object.assign({}, s))
+        : [{ nama: 'Sesi 1', mulai: '07:30', selesai: '09:30' },
+           { nama: 'Sesi 2', mulai: '10:00', selesai: '12:00' }];
+      HEDIT.push({ tanggal: tanggalBerikutnya(), sesi: sesi });
+      renderEditor();
+    });
+    const form = el('form-pengawasan');
+    if (form) form.addEventListener('submit', () => {
+      el('hari_json').value = JSON.stringify(HEDIT);
+      const cat = el('catatan_ai');
+      if (cat) el('hidden_catatan_ai').value = cat.value;
+      el('aturan_ai_json').value = JSON.stringify(ATURAN_AI);
+    });
+  }
+
+  let ATURAN_AI = Array.isArray(SET.aturan_ai) ? SET.aturan_ai.slice() : [];
+  function syncAturanHidden() {
+    const h = el('aturan_ai_json');
+    if (h) h.value = JSON.stringify(ATURAN_AI);
+    const hc = el('hidden_catatan_ai');
+    const c = el('catatan_ai');
+    if (hc && c) hc.value = c.value;
+  }
+  function renderAturanAI() {
+    syncAturanHidden();
+    const wrap = el('ai-review-wrap');
+    if (!wrap) return;
+    if (!ATURAN_AI.length) {
+      wrap.innerHTML = '<div style="font-size:12px;color:#555;padding:6px 0">Belum ada aturan khusus.</div>';
+      return;
+    }
+    wrap.innerHTML = '<div style="border:1px solid #111;background:#fff">' +
+      ATURAN_AI.map((r, i) =>
+        '<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;' +
+        (i > 0 ? 'border-top:1px solid #e5e5e5;' : '') +
+        (r.aktif ? '' : 'opacity:0.55;') + '">' +
+        '<input type="checkbox" class="ai-cek" data-i="' + i + '" ' +
+        (r.aktif ? 'checked ' : '') + 'style="width:auto;cursor:pointer">' +
+        '<span style="font:600 11px \'IBM Plex Mono\',monospace;border:1px solid #111;padding:2px 6px;background:#f3f3f3">' +
+        esc(r.tipe) + '</span>' +
+        '<span style="font:700 12px \'IBM Plex Mono\',monospace">' + esc(r.kode_guru) + '</span>' +
+        '<span style="flex:1;font-size:13px">' + esc(r.ringkasan) + '</span>' +
+        '<button type="button" class="xbtn ai-hapus" data-i="' + i + '" title="Hapus aturan">&times;</button>' +
+        '</div>'
+      ).join('') + '</div>';
+  }
+  function pasangAI() {
+    const wrap = el('ai-review-wrap');
+    const status = el('ai-status');
+    const setStatus = (teks, err) => {
+      if (!status) return;
+      status.textContent = teks || '';
+      status.style.color = err ? '#b00000' : '#444';
+    };
+    if (wrap) {
+      wrap.addEventListener('change', (ev) => {
+        const c = ev.target.closest('.ai-cek');
+        if (!c) return;
+        const idx = Number(c.dataset.i);
+        if (ATURAN_AI[idx]) ATURAN_AI[idx].aktif = c.checked;
+        renderAturanAI();
+      });
+      wrap.addEventListener('click', (ev) => {
+        const b = ev.target.closest('.ai-hapus');
+        if (!b) return;
+        ATURAN_AI.splice(Number(b.dataset.i), 1);
+        renderAturanAI();
+      });
+    }
+    const AI_PRESETS = {{ ai_presets|tojson }};
+    const selProv = el('ai_provider');
+    const syncProviderHint = (isiDefault) => {
+      if (!selProv) return;
+      const p = AI_PRESETS[selProv.value] || {};
+      if (isiDefault && selProv.value !== 'custom') {
+        if (el('ai_base_url') && p.base_url) el('ai_base_url').value = p.base_url;
+        if (el('ai_model') && p.model) el('ai_model').value = p.model;
+      }
+      const reqSpan = el('ai-key-req');
+      if (reqSpan) {
+        reqSpan.textContent = p.butuh_key ? '(wajib)' : '(opsional untuk lokal)';
+      }
+    };
+    if (selProv) {
+      syncProviderHint(false);
+      selProv.addEventListener('change', () => syncProviderHint(true));
+    }
+    const aiPayload = () => ({
+      provider: (el('ai_provider') || {}).value || '9router',
+      base_url: (el('ai_base_url') || {}).value || '',
+      model: (el('ai_model') || {}).value || '',
+      api_key: (el('ai_api_key') || {}).value || ''
+    });
+
+    const cat = el('catatan_ai');
+    if (cat) cat.addEventListener('input', syncAturanHidden);
+    const btnTes = el('btn-ai-tes');
+    if (btnTes) btnTes.addEventListener('click', async () => {
+      const info = el('ai-tes-info');
+      const comboWrap = el('ai-combo-list');
+      const dl = el('ai-model-list');
+      btnTes.disabled = true;
+      if (info) { info.style.color = '#444'; info.textContent = 'Menguji koneksi AI...'; }
+      try {
+        const res = await fetch('{{ url_for("admin_pengawasan_ai_tes") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.assign(aiPayload(), { ping: true }))
+        });
+        const j = await res.json();
+        if (!res.ok || !j.ok) {
+          if (info) { info.style.color = '#b00000'; info.textContent = j.pesan || 'Koneksi gagal.'; }
+          return;
+        }
+        if (dl) {
+          dl.innerHTML = (j.models || []).map((m) => '<option value="' + esc(m) + '">').join('');
+        }
+        if (comboWrap) {
+          if (j.combos && j.combos.length) {
+            comboWrap.style.display = 'flex';
+            comboWrap.innerHTML = '<span style="color:#444">Combo tersedia (klik untuk pilih):</span> ' +
+              j.combos.map((c) =>
+                '<button type="button" class="tombol putih ai-pilih-combo" data-m="' + esc(c) +
+                '" style="padding:3px 8px;font-size:12px">' + esc(c) + '</button>'
+              ).join('');
+            comboWrap.querySelectorAll('.ai-pilih-combo').forEach((b) => {
+              b.addEventListener('click', () => {
+                if (el('ai_model')) el('ai_model').value = b.dataset.m;
+                if (info) { info.style.color = '#067d06'; info.textContent = 'Model dipilih: ' + b.dataset.m; }
+              });
+            });
+          } else {
+            comboWrap.style.display = 'none';
+          }
+        }
+        if (info) {
+          if (j.ping_ok) {
+            info.style.color = '#067d06';
+            info.textContent = 'Terhubung (' + (j.models || []).length + ' model, ' +
+              (j.combos || []).length + ' combo). Respons aktif: ' + j.model_dipakai;
+          } else {
+            info.style.color = '#b00000';
+            info.textContent = 'Daftar model terbaca (' + (j.models || []).length +
+              '), tetapi ping model gagal: ' + (j.ping_err || '-');
+          }
+        }
+      } catch (err) {
+        if (info) { info.style.color = '#b00000'; info.textContent = 'Kesalahan jaringan: ' + err; }
+      } finally {
+        btnTes.disabled = false;
+      }
+    });
+    const btnAnalisis = el('btn-ai-analisis');
+    if (btnAnalisis) btnAnalisis.addEventListener('click', async () => {
+      const teks = (el('catatan_ai') || {}).value || '';
+      if (!teks.trim()) {
+        setStatus('Isi permintaan khusus terlebih dahulu.', true);
+        return;
+      }
+      btnAnalisis.disabled = true;
+      setStatus('Menghubungi AI untuk menganalisis aturan...', false);
+      try {
+        const res = await fetch('{{ url_for("admin_pengawasan_ai_analisis") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.assign(aiPayload(), { catatan: teks }))
+        });
+        const j = await res.json();
+        if (!res.ok || !j.ok) {
+          setStatus(j.pesan || 'Gagal menganalisis aturan.', true);
+          return;
+        }
+        ATURAN_AI = j.aturan || [];
+        renderAturanAI();
+        const warn = (j.peringatan || []).length
+          ? ' Peringatan: ' + j.peringatan.join(' ')
+          : '';
+        setStatus('Ditemukan ' + ATURAN_AI.length +
+          ' aturan untuk direview. Klik Simpan Aturan atau langsung Generate.' + warn, false);
+      } catch (err) {
+        setStatus('Kesalahan jaringan: ' + err, true);
+      } finally {
+        btnAnalisis.disabled = false;
+      }
+    });
+    const btnSimpan = el('btn-ai-simpan');
+    if (btnSimpan) btnSimpan.addEventListener('click', async () => {
+      btnSimpan.disabled = true;
+      setStatus('Menyimpan aturan...', false);
+      try {
+        const res = await fetch('{{ url_for("admin_pengawasan_ai_simpan") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            catatan: (el('catatan_ai') || {}).value || '',
+            aturan: ATURAN_AI
+          })
+        });
+        const j = await res.json();
+        if (!res.ok || !j.ok) {
+          setStatus(j.pesan || 'Gagal menyimpan aturan.', true);
+          return;
+        }
+        ATURAN_AI = j.aturan || [];
+        renderAturanAI();
+        setStatus(j.pesan || 'Aturan tersimpan.', false);
+      } catch (err) {
+        setStatus('Kesalahan jaringan: ' + err, true);
+      } finally {
+        btnSimpan.disabled = false;
+      }
+    });
+    const btnKosong = el('btn-ai-kosong');
+    if (btnKosong) btnKosong.addEventListener('click', () => {
+      ATURAN_AI = [];
+      renderAturanAI();
+      setStatus('Daftar aturan dikosongkan (klik Simpan Aturan untuk permanen).', false);
+    });
+  }
+
+  function render() {
+    renderTabs(); renderStats(); renderGrid(); renderPanel();
+  }
+  const vtEl = el('viewtabs');
+  if (vtEl) {
+    vtEl.querySelectorAll('button[data-view]').forEach((b) => {
+      b.addEventListener('click', () => {
+        viewMode = b.dataset.view;
+        if (window.localStorage) localStorage.setItem('pengawasan_view', viewMode);
+        render();
+      });
+    });
+  }
+  const cariEl = el('cari-guru');
+  if (cariEl) {
+    cariEl.addEventListener('input', () => {
+      hlKode = (cariEl.value || '').trim().toUpperCase();
+      renderGrid();
+    });
+  }
+
+  const thSel = el('tutup-hari');
+  const tsSel = el('tutup-sesi');
+  function syncTutupSesi() {
+    if (!thSel || !tsSel) return;
+    const list = sesiHari(thSel.value);
+    tsSel.innerHTML = list.map((s, i) => `<option value="${i + 1}">${esc(s.nama)} (${esc(s.mulai)}–${esc(s.selesai)})</option>`).join('');
+  }
+  if (thSel && HARI.length) {
+    thSel.innerHTML = HARI.map((h) => `<option value="${h.tanggal}">${labelTanggal(h.tanggal)}</option>`).join('');
+    syncTutupSesi();
+    thSel.addEventListener('change', syncTutupSesi);
+  }
+  const bulkTutup = (aksi) => {
+    const info = el('tutup-status');
+    const hVal = thSel ? thSel.value : '';
+    const sVal = tsSel ? Number(tsSel.value) : 0;
+    const rTeks = (el('tutup-ruang') || {}).value || '';
+    if (!hVal || !sVal || !rTeks.trim()) {
+      if (info) { info.style.color = '#b00000'; info.textContent = 'Pilih hari, sesi, dan isi ruang.'; }
+      return;
+    }
+    fetch('{{ url_for("admin_pengawasan_api") }}', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: aksi, hari: hVal, sesi: sVal, ruang_teks: rTeks })
+    }).then((r) => r.json().then((d) => ({ ok: r.ok, d: d })))
+      .then((res) => {
+        if (!res.d.ok) {
+          if (info) { info.style.color = '#b00000'; info.textContent = res.d.pesan || 'Gagal.'; }
+          return;
+        }
+        SLOT_TUTUP = res.d.slot_tutup || [];
+        if (aksi === 'tutup_banyak') {
+          const tutupKey = new Set(SLOT_TUTUP.map((x) => `${x.hari}|${x.sesi}|${x.ruang}`));
+          ASSIGN = ASSIGN.filter((a) => !tutupKey.has(`${a.hari}|${a.sesi}|${a.ruang}`));
+        }
+        if (info) {
+          info.style.color = '#067d06';
+          info.textContent = (aksi === 'tutup_banyak' ? 'Ditutup: ' : 'Dibuka: ') + res.d.jumlah + ' ruang.';
+        }
+        render();
+      }).catch(() => { if (info) { info.style.color = '#b00000'; info.textContent = 'Gagal menghubungi server.'; } });
+  };
+  const bTB = el('btn-tutup-banyak'); if (bTB) bTB.addEventListener('click', () => bulkTutup('tutup_banyak'));
+  const bBB = el('btn-buka-banyak'); if (bBB) bBB.addEventListener('click', () => bulkTutup('buka_banyak'));
+
+  pasangEditor();
+  renderEditor();
+  pasangAI();
+  renderAturanAI();
+  render();
+})();
+</script>
+{% endblock %}

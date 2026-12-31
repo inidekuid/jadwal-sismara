@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# Database & data runtime berisi data pribadi (nama guru) — JANGAN di-commit.
+*.db
+*.db.backup-*
+*.sqlite
+*.sqlite3
+data/*
+!data/.gitkeep
+local/
+
+# Cadangan manual kode
+app.py.bak-*
+*.bak
+
+# File kunci/lock Excel
+~$*
+
+# Dokumen sumber sekolah (berisi nama guru) — simpan lokal saja
+pembagian plot jam mengajar dikelas.xlsx
+Jadwa Ajar*.pdf
+
+# Lingkungan & rahasia
+.env
+.env.*
+!.env.example
+
+# Sistem operasi / editor
+Thumbs.db
+.DS_Store

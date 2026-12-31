@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Aturan Hari & MGMP{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin_generate') }}">&larr; Generate Jadwal</a></p>
+<h1>Aturan Hari &amp; MGMP</h1>
+<p style="color:#444">
+  Hari prioritas dipakai generator sebagai urutan utama penempatan. Mapel
+  tetap boleh bergeser ke hari lain bila kapasitas kelas atau jadwal guru
+  tidak memungkinkan. Pada hari MGMP, guru mapel tersebut tidak mengajar
+  melewati jam yang ditentukan.
+</p>
+
+<form method="post" action="{{ url_for('admin_aturan') }}">
+<div class="kartu" style="overflow-x:auto">
+  <table class="grid">
+    <tr>
+      <th style="text-align:left">Mata pelajaran</th>
+      <th>Hari prioritas</th>
+      <th>Hari MGMP</th>
+      <th>Maks jam mengajar<br><small>pada hari MGMP</small></th>
+    </tr>
+    {% for m in mapels %}
+    <tr>
+      <td style="text-align:left">
+        {{ m.nama }}
+        {% if m.nama == 'BK' or m.nama.startswith('BK ') %}
+        <span class="tag">tidak dijadwalkan</span>
+        {% endif %}
+      </td>
+      <td>
+        <select name="hari_{{ m.id }}" style="padding:5px">
+          <option value="" {% if not m.hari %}selected{% endif %}>Bebas / tanpa prioritas</option>
+          {% for h in hari %}
+          <option value="{{ h }}" {% if m.hari == h %}selected{% endif %}>{{ h }}</option>
+          {% endfor %}
+        </select>
+      </td>
+      <td>
+        <select name="mgmp_{{ m.id }}" style="padding:5px">
+          <option value="" {% if not m.mgmp_hari %}selected{% endif %}>Tidak ada MGMP</option>
+          {% for h in hari %}
+          <option value="{{ h }}" {% if m.mgmp_hari == h %}selected{% endif %}>{{ h }}</option>
+          {% endfor %}
+        </select>
+      </td>
+      <td>
+        <input type="number" name="jam_{{ m.id }}" min="1" max="10"
+               value="{{ m.jam_maks }}" style="width:70px;padding:5px">
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px">
+  <button type="submit">Simpan Aturan</button>
+  <a class="tombol putih" href="{{ url_for('admin_generate') }}">Kembali ke Generate</a>
+</div>
+</form>
+
+<div class="kartu" style="background:#f3f3f3">
+  <b>Catatan</b>
+  <ul style="margin:8px 0 0;color:#333;font-size:14px">
+    <li>MGMP dicatat <b>per mapel</b>; semua guru mapel tersebut mengikuti
+        aturan yang sama.</li>
+    <li>Contoh: MGMP Matematika hari Rabu, maks jam 4 → guru Matematika tidak
+        mengajar jam 5–10 pada hari Rabu (bila Rabu 10 JP).</li>
+    <li>Plot agama non-Islam tetap disimpan, tetapi tidak masuk grid karena
+        kelas mengikuti jadwal agama Islam.</li>
+    <li>BK tidak dijadwalkan pada grid pelajaran.</li>
+  </ul>
+</div>
+{% endblock %}

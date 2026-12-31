@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Generate Jadwal Otomatis{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin_jadwal') }}">&larr; Jadwal per Jam</a></p>
+<h1>Generate Jadwal Otomatis</h1>
+<p style="color:#444">
+  Plot mingguan dipecah menjadi blok: 2 JP berurutan, 3 JP = 2+1 pada hari
+  berbeda, 4 JP = 2+2, 5 JP = 2+3. Hari prioritas per mapel diutamakan,
+  tetapi boleh bergeser bila kapasitas atau jadwal guru tidak memungkinkan.
+</p>
+
+<div class="kartu" style="display:flex;gap:14px;flex-wrap:wrap">
+  <span class="tag">Kelas: <b>{{ jumlah_kelas }}</b></span>
+  <span class="tag">Pelajaran efektif: <b>{{ jumlah_pelajaran }}</b></span>
+  <span class="tag">Total jam: <b>{{ total_jam }}</b> JP</span>
+  <span class="tag">Sel jadwal saat ini: <b>{{ jadwal_n }}</b></span>
+  <span class="tag">Mapel berhari prioritas: <b>{{ aturan_hari }}</b></span>
+  <span class="tag">Mapel ber-MGMP: <b>{{ aturan_mgmp }}</b></span>
+</div>
+
+<div class="kartu" style="background:#f3f3f3">
+  <b>Plot yang dipakai generator</b>
+  <ul style="margin:8px 0 0;color:#333;font-size:14px">
+    {% if info.kepsek %}
+    <li><b>{{ info.kepsek }} plot Kepala Sekolah diabaikan</b>{% if
+        info.kepsek_guru %} (guru {{ info.kepsek_guru|join(', ') }}){% endif %}.
+        Kepala Sekolah tidak mendapat tugas mengajar.</li>
+    {% endif %}
+    <li>Kepala Sekolah tidak dijadwalkan mengajar. Tim Manajemen tetap
+        dijadwalkan mengajar, tetapi tidak mendapat tugas piket.</li>
+    <li>BK hanya dijadwalkan pada jenjang yang dipilih (bawaan XI &amp; XII).
+        Kelas X sudah 48 JP tanpa BK, sehingga BK di X tidak muat.</li>
+    <li>Bila satu kelas punya beberapa agama, hanya plot <b>Islam</b> yang
+        dipakai. Agama lain mengikuti jadwal Islam, sehingga plot guru
+        non-Islam diabaikan.</li>
+    {% if info.agama_diabaikan %}
+    <li>{{ info.agama_diabaikan }} plot agama non-Islam diabaikan{% if
+        info.agama_guru_diabaikan %}: guru
+        {{ info.agama_guru_diabaikan|join(', ') }}{% endif %}.</li>
+    {% endif %}
+    {% if info.agama_tanpa_islam %}
+    <li>{{ info.agama_tanpa_islam }} kelas tidak punya plot Islam; satu plot
+        agama terbesar dipakai sebagai pengganti.</li>
+    {% endif %}
+    {% if info.bk_dijadwalkan %}
+    <li>{{ info.bk_dijadwalkan }} plot BK dijadwalkan pada jenjang
+        {{ info.bk_tingkat|join(', ') }}.</li>
+    {% endif %}
+    {% if info.bk %}
+    <li>{{ info.bk }} plot BK diabaikan karena jenjangnya tidak dipilih.</li>
+    {% endif %}
+  </ul>
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Parameter generate</h2>
+  <form method="post" action="{{ url_for('admin_generate_jalankan') }}" class="tumpuk">
+    <label>Tingkat usaha</label>
+    <select name="usaha">
+      <option value="cepat">Cepat (±5 detik, 150 percobaan)</option>
+      <option value="sedang" selected>Sedang (±12 detik, 250 percobaan)</option>
+      <option value="teliti">Teliti (±30 detik, 600 percobaan)</option>
+    </select>
+
+    <label>Seed (ubah angka untuk susunan berbeda)</label>
+    <input type="number" name="seed" value="1" min="1" max="999999">
+
+    <label>Pola blok mapel</label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px">
+      <div style="flex:1;min-width:150px">
+        <small style="color:#444">Mapel 3 JP</small>
+        <select name="pola_3" style="width:100%;padding:7px">
+          <option value="2+1" {% if pola_3 == '2+1' %}selected{% endif %}>2 JP + 1 JP (beda hari)</option>
+          <option value="3" {% if pola_3 == '3' %}selected{% endif %}>3 JP berurutan</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:150px">
+        <small style="color:#444">Mapel 4 JP</small>
+        <select name="pola_4" style="width:100%;padding:7px">
+          <option value="2+2" {% if pola_4 == '2+2' %}selected{% endif %}>2 JP + 2 JP</option>
+          <option value="4" {% if pola_4 == '4' %}selected{% endif %}>4 JP berurutan</option>
+        </select>
+      </div>
+      <div style="flex:1;min-width:150px">
+        <small style="color:#444">Mapel 5 JP</small>
+        <select name="pola_5" style="width:100%;padding:7px">
+          <option value="2+3" {% if pola_5 == '2+3' %}selected{% endif %}>2 JP + 3 JP</option>
+          <option value="3+2" {% if pola_5 == '3+2' %}selected{% endif %}>3 JP + 2 JP</option>
+          <option value="5" {% if pola_5 == '5' %}selected{% endif %}>5 JP berurutan</option>
+        </select>
+      </div>
+    </div>
+    <small style="color:#444;margin-top:4px">
+      Blok 2 JP selalu berurutan. Bila waktu sangat sempit, generator boleh
+      memecah blok sebagai upaya terakhir dan melaporkannya.
+    </small>
+
+    <label>BK (Bimbingan Konseling) dijadwalkan pada jenjang</label>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:4px">
+      <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0">
+        <input type="checkbox" name="bk_tingkat" value="X" class="bk-cb"
+               {% if 'X' in bk_tingkat %}checked{% endif %}>
+        X
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0">
+        <input type="checkbox" name="bk_tingkat" value="XI" class="bk-cb"
+               {% if 'XI' in bk_tingkat %}checked{% endif %}>
+        XI
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0">
+        <input type="checkbox" name="bk_tingkat" value="XII" class="bk-cb"
+               {% if 'XII' in bk_tingkat %}checked{% endif %}>
+        XII
+      </label>
+      <label style="display:flex;gap:6px;align-items:center;font-weight:400;margin:0;border-left:1px solid #d4d4d4;padding-left:14px">
+        <input type="checkbox" id="bk_semua" name="bk_semua" value="1"
+               {% if bk_semua %}checked{% endif %}>
+        <b>Semua jenjang</b>
+      </label>
+    </div>
+    <small style="color:#444;margin-top:4px">
+      Bawaan: XI &amp; XII. Kelas X sudah 48 JP tanpa BK, jadi menambahkan BK
+      ke X membuat beban 49 JP dan sebagian blok tidak akan tertempatkan.
+      XI/XII 47 JP + BK = 48 JP (pas).
+    </small>
+
+    <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:14px">
+      <input type="checkbox" name="pjok_penuh" value="1"
+             {% if pjok_penuh %}checked{% endif %}
+             style="width:auto;margin-top:4px">
+      <span><b>PJOK langsung 3 JP penuh.</b><br>
+        <small style="color:#444">PJOK dijadwalkan 3 JP berurutan pada
+        jam 1–6 atau 8–10; jam 7 tidak dipakai. Jika tidak dicentang, PJOK
+        mengikuti pola umum 3 JP (2+1 beda hari).</small>
+      </span>
+    </label>
+
+    <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:14px">
+      <input type="checkbox" name="pakai_referensi" value="1"
+             {% if pakai_referensi %}checked{% endif %}
+             style="width:auto;margin-top:4px">
+      <span><b>Cari jadwal FULL dari periode lain.</b><br>
+        <small style="color:#444">Jika plot periode ini sama dengan periode
+        lain yang jadwalnya sudah penuh, jadwal itu dipakai sebagai dasar,
+        lalu sel yang melanggar MGMP/PJOK diperbaiki. Hasilnya jauh lebih
+        mungkin penuh daripada menyusun dari nol.</small>
+      </span>
+    </label>
+
+    <label style="display:flex;gap:8px;align-items:flex-start;font-weight:400;margin-top:14px">
+      <input type="checkbox" name="jam1_senin" value="1"
+             {% if jam1 %}checked{% endif %}
+             style="width:auto;margin-top:4px">
+      <span><b>Senin jam ke-1 dipakai untuk pelajaran.</b><br>
+        <small style="color:#444">Jika tidak dicentang, slot Senin jam 1
+        dianggap upacara dan tidak diisi (kapasitas kelas berkurang 1 JP).</small>
+      </span>
+    </label>
+
+    <p style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <button type="submit">
+        Buat Pratinjau Generate →
+      </button>
+      <button type="submit" class="putih"
+              formaction="{{ url_for('admin_sisipkan_bk') }}"
+              onclick="return confirm('Sisipkan BK ke jadwal yang sudah ada sekarang? Jadwal lain tidak diubah, hanya blok 1 JP yang mungkin bergeser.')">
+        Sisipkan BK ke Jadwal yang Ada
+      </button>
+      <a class="tombol putih"
+         href="{{ url_for('admin_aturan') }}">Atur Prioritas Hari &amp; MGMP</a>
+    </p>
+  </form>
+</div>
+
+<div class="flash">
+  <b>Pratinjau tidak langsung mengubah jadwal.</b> Setelah memeriksa hasil,
+  tekan <i>Terapkan</i>. Jadwal periode aktif akan diganti dan salinan
+  jadwal lama disimpan untuk tombol <i>Batalkan Hasil Generate</i>.
+</div>
+
+<script>
+  (function () {
+    const semua = document.getElementById('bk_semua');
+    const pilihan = document.querySelectorAll('.bk-cb');
+    function atur() {
+      pilihan.forEach(function (c) {
+        c.disabled = semua.checked;
+        if (semua.checked) { c.checked = true; }
+      });
+    }
+    semua.addEventListener('change', atur);
+    atur();
+  })();
+</script>
+{% endblock %}

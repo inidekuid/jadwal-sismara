@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Mapel{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
+<h1>2. Manajemen Mapel</h1>
+<p><span class="tag">Langkah 3 dari 7</span>
+  <span style="color:#444;font-size:13px">Mapel dipakai bersama semua periode.</span></p>
+<div class="kartu">
+  <h2 style="margin-top:0">Tambah Mapel</h2>
+  <form method="post" action="{{ url_for('admin_mapel_tambah') }}" class="tumpuk"
+        style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+    <div style="flex:1;min-width:240px"><label>Nama mapel</label>
+      <input name="nama" required placeholder="misal Prakarya"></div>
+    <button type="submit">Tambah</button>
+  </form>
+</div>
+<div class="kartu">
+  <table class="grid">
+    <tr><th>Nama Mapel</th><th>Dipakai di plot</th><th>Di sel jadwal</th><th>Aksi</th></tr>
+    {% for m in mapels %}
+    <tr>
+      <td style="text-align:left">
+        <form method="post" action="{{ url_for('admin_mapel_ubah', mid=m.id) }}"
+              style="display:flex;gap:6px">
+          <input name="nama" value="{{ m.nama }}" size="26">
+          <button type="submit" style="padding:4px 10px">Ubah nama</button>
+        </form>
+      </td>
+      <td>{{ m.plot_n }}</td>
+      <td>{{ m.jadwal_n }}</td>
+      <td>
+        {% if m.plot_n == 0 and m.jadwal_n == 0 %}
+        <form method="post" action="{{ url_for('admin_mapel_hapus', mid=m.id) }}"
+              onsubmit="return confirm('Hapus mapel {{ m.nama }}?')">
+          <button type="submit" class="hapus" style="padding:4px 10px">Hapus</button>
+        </form>
+        {% else %}<span class="kosong">terpakai</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="kartu">
+  <a class="tombol" href="{{ url_for('admin_kelas') }}">
+    Lanjut ke Langkah 4: Kelas →
+  </a>
+</div>
+{% endblock %}

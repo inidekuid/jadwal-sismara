@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% block title %}Jadwal Piket{% endblock %}
+{% block isi %}
+<style>
+  /* ── layout ── */
+  .piket-wrap { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+  .piket-main { flex:1; min-width:0; }
+  .piket-side { width:260px; flex-shrink:0; }
+
+  /* ── tabel grid piket ── */
+  .tbl-piket { border-collapse:collapse; width:100%; font-size:13px; }
+  .tbl-piket th, .tbl-piket td {
+    border:1px solid #d4d4d4; padding:5px 7px; vertical-align:top;
+  }
+  .tbl-piket thead th {
+    background:#111; color:#fff; text-align:center;
+    white-space:nowrap; position:sticky; top:0; z-index:2;
+  }
+  .tbl-piket thead th.th-jam { background:#111; width:80px; border-right:2px solid #fff; }
+  .tbl-piket tbody td.td-jam {
+    background:#f3f3f3; font-weight:600; color:#111;
+    text-align:center; white-space:nowrap; font-size:12px;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .tbl-piket tbody td.td-slot { min-width:110px; }
+  .tbl-piket tbody tr:hover td { background:#f2f2f2; }
+  .tbl-piket tbody tr:hover td.td-jam { background:#e5e5e5; }
+
+  /* ── chips guru piket ── */
+  .chip-wrap { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px; }
+  .chip {
+    display:inline-flex; align-items:center; gap:4px;
+    background:#fff; color:#111; border:1px solid #111; border-radius:0;
+    padding:2px 8px; font-size:12px; font-weight:600;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .chip form { display:contents; }
+  .chip button.x {
+    background:none; border:none; cursor:pointer;
+    color:#111; font-weight:700; font-size:13px; padding:0; line-height:1;
+  }
+  .chip button.x:hover { background:#f2f2f2; }
+
+  /* ── tombol tambah inline ── */
+  .btn-add-wrap { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+  select.sel-guru {
+    font-size:12px; padding:2px 4px; border:1px solid #111;
+    border-radius:0; max-width:160px; background:#fff; color:#111;
+  }
+  button.btn-tambah {
+    background:#111; color:#fff; border:1px solid #111; border-radius:0;
+    padding:3px 10px; font-size:12px; cursor:pointer;
+  }
+  button.btn-tambah:hover { background:#333; }
+  button.btn-hapus-slot {
+    background:#fff; color:#111; border:1px solid #111; border-radius:0;
+    padding:2px 7px; font-size:11px; cursor:pointer; margin-left:auto;
+  }
+  button.btn-hapus-slot:hover { background:#f2f2f2; }
+
+  /* ── panel generate otomatis ── */
+  .gen-form { display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap; }
+  .gen-form label { font-weight:600; font-size:13px; }
+  .gen-form input[type=number] {
+    width:60px; padding:5px; border:1px solid #111; border-radius:0;
+  }
+  .gen-form label.chk { font-weight:400; display:flex; align-items:center; gap:5px; }
+
+  /* ── panel beban piket ── */
+  .tbl-beban { border-collapse:collapse; width:100%; font-size:12px; }
+  .tbl-beban th, .tbl-beban td {
+    border:1px solid #d4d4d4; padding:3px 7px;
+  }
+  .tbl-beban th { background:#111; color:#fff; }
+  .bar-bg { background:#e5e5e5; border-radius:0; height:10px; }
+  .bar-fill { background:#111; height:10px; }
+</style>
+
+<p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
+<h1>Langkah 7 — Jadwal Piket Guru</h1>
+<p style="color:#444">
+  Atur guru piket per hari per jam. Guru yang sedang mengajar pada slot yang
+  sama otomatis tidak ditawarkan agar tidak bentrok. <b>Kepala Sekolah</b> dan
+  <b>Tim Manajemen</b> tidak mendapat tugas piket.
+</p>
+
+{% if jadwal_n == 0 %}
+<div class="flash">
+  <b>Jadwal pelajaran belum diisi.</b> Tanpa jadwal, aplikasi belum bisa
+  mendeteksi guru yang sedang mengajar.
+  <a href="{{ url_for('admin_jadwal') }}">Isi jadwal per jam dulu</a>.
+</div>
+{% endif %}
+
+<div class="piket-wrap">
+  {# ══════════ GRID PIKET ══════════ #}
+  <div class="piket-main">
+    <div class="kartu" style="padding:12px; overflow-x:auto">
+      <table class="tbl-piket">
+        <thead>
+          <tr>
+            <th class="th-jam">Jam</th>
+            {% for h in hari %}<th>{{ h }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for jam_ke in range(1, 11) %}
+            {# Jumat hanya 8 jam; baris 9-10 kolom Jumat dikosongkan #}
+            {% set w = waktu.get(jam_ke) %}
+            <tr>
+              <td class="td-jam">
+                {{ jam_ke }}<br>
+                <span style="font-size:10px;font-weight:400;color:#444">
+                  {{ w.jam_mulai if w else '' }}
+                </span>
+              </td>
+
+              {% for h in hari %}
+                {% set maks = slot_maks[h] %}
+                {% if jam_ke > maks %}
+                  <td style="background:#e5e5e5;color:#666;text-align:center;font-size:11px">—</td>
+                {% else %}
+                  {% set slot_list = grid_piket.get((h, jam_ke), []) %}
+                  {% set avail = tersedia.get((h, jam_ke), []) %}
+                  <td class="td-slot">
+                    {# Chips guru yang sudah piket #}
+                    {% if slot_list %}
+                    <div class="chip-wrap">
+                      {% for p in slot_list %}
+                      <span class="chip" title="{{ p.nama }}">
+                        {{ p.kode }}
+                        <form method="post" action="{{ url_for('admin_piket_aksi') }}"
+                              onsubmit="return confirm('Hapus piket {{ p.kode }} dari {{ h }} jam {{ jam_ke }}?')">
+                          <input type="hidden" name="aksi" value="hapus">
+                          <input type="hidden" name="piket_id" value="{{ p.piket_id }}">
+                          <button class="x" type="submit" title="Hapus">✕</button>
+                        </form>
+                      </span>
+                      {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {# Tambah guru ke slot ini #}
+                    {% if avail %}
+                    <div class="btn-add-wrap">
+                      <form method="post" action="{{ url_for('admin_piket_aksi') }}"
+                            style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+                        <input type="hidden" name="aksi"   value="tambah">
+                        <input type="hidden" name="hari"   value="{{ h }}">
+                        <input type="hidden" name="jam_ke" value="{{ jam_ke }}">
+                        <select name="guru_id" class="sel-guru">
+                          {% for g in avail %}
+                          <option value="{{ g.id }}">{{ g.kode }} — {{ g.nama }}</option>
+                          {% endfor %}
+                        </select>
+                        <button class="btn-tambah" type="submit" title="Tambahkan ke piket slot ini">+</button>
+                      </form>
+                      {% if slot_list %}
+                      <form method="post" action="{{ url_for('admin_piket_aksi') }}"
+                            onsubmit="return confirm('Kosongkan semua piket {{ h }} jam {{ jam_ke }}?')"
+                            style="margin-left:auto">
+                        <input type="hidden" name="aksi"   value="hapus_slot">
+                        <input type="hidden" name="hari"   value="{{ h }}">
+                        <input type="hidden" name="jam_ke" value="{{ jam_ke }}">
+                        <button class="btn-hapus-slot" type="submit">Hapus slot</button>
+                      </form>
+                      {% endif %}
+                    </div>
+                    {% else %}
+                    <span style="font-size:11px;color:#666">semua guru mengajar</span>
+                    {% endif %}
+                  </td>
+                {% endif %}
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>{# /.kartu #}
+  </div>{# /.piket-main #}
+
+  {# ══════════ PANEL KANAN ══════════ #}
+  <div class="piket-side">
+
+    {# ── Generate Otomatis ── #}
+    <div class="kartu">
+      <h2 style="margin-top:0;font-size:15px">⚡ Generate Otomatis</h2>
+      <p style="font-size:12px;color:#444;margin-top:0">
+        Isi slot yang masih kurang dengan guru yang paling sedikit
+        beban piketnya &amp; tidak sedang mengajar di slot tersebut.
+      </p>
+      <form method="post" action="{{ url_for('admin_piket_auto') }}" class="gen-form">
+        <div>
+          <label>Guru / slot</label>
+          <input type="number" name="target_per_slot" value="2" min="1" max="10">
+        </div>
+        <div>
+          <label class="chk">
+            <input type="checkbox" name="ganti_semua" value="1">
+            Reset dulu (hapus semua piket lama)
+          </label>
+        </div>
+        <button type="submit" onclick="return confirm('Generate jadwal piket otomatis?')">
+          Generate
+        </button>
+      </form>
+    </div>
+
+    {# ── Legenda ── #}
+    <div class="kartu" style="font-size:12px">
+      <h2 style="margin-top:0;font-size:15px">Keterangan</h2>
+      <ul style="padding-left:18px;margin:0;line-height:1.8">
+        <li><b>+</b> = tambah guru piket ke slot</li>
+        <li><b>✕</b> = hapus satu guru dari slot</li>
+        <li><b>Hapus slot</b> = kosongkan semua guru di slot itu</li>
+        <li>Guru yang sedang <b>mengajar</b> pada slot yang sama <b>tidak ditampilkan</b> di dropdown</li>
+        <li>Jumat hanya sampai jam 8</li>
+      </ul>
+    </div>
+
+    {# ── Beban Piket per Guru ── #}
+    {% if beban %}
+    <div class="kartu" style="max-height:420px;overflow-y:auto">
+      <h2 style="margin-top:0;font-size:15px">Beban Piket / Guru</h2>
+      {% set max_beban = beban.values() | max %}
+      <table class="tbl-beban">
+        <tr><th>Guru</th><th style="text-align:center">Slot</th><th style="width:60px"></th></tr>
+        {% for kode, n in beban | dictsort(by='value', reverse=true) %}
+        <tr>
+          <td>{{ kode }}</td>
+          <td style="text-align:center;font-weight:700">{{ n }}</td>
+          <td>
+            <div class="bar-bg">
+              <div class="bar-fill" style="width:{{ (n / max_beban * 100) | int }}%"></div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %}
+
+  </div>{# /.piket-side #}
+</div>{# /.piket-wrap #}
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <span class="tag">Langkah 7 dari 7</span>
+  <span style="flex:1;color:#444;font-size:13px">
+    Langkah terakhir: periksa validasi lalu cetak jadwal.
+  </span>
+  <a class="tombol" href="{{ url_for('preview_piket') }}">Cetak Jadwal Piket →</a>
+  <a class="tombol putih" href="{{ url_for('admin_validasi') }}">Validasi</a>
+  <a class="tombol" href="{{ url_for('admin_preview') }}">Preview &amp; Cetak →</a>
+</div>
+{% endblock %}
+

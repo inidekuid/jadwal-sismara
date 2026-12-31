@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Jadwal Saya{% endblock %}
+{% block isi %}
+<h1>Jadwal Mengajar Saya</h1>
+<div class="kartu">
+  <b>{{ guru.nama }}</b> — kode <span class="tag">{{ guru.kode }}</span>
+  {% if periode %}<span class="tag" style="margin-left:6px">{{ periode.tahun_ajaran }} — {{ periode.semester }}</span>{% endif %}
+  <br>
+  Total plot: <b>{{ total_plot }} jam/minggu</b>
+  {% if tugas %} &nbsp;|&nbsp; {% for t in tugas %}{{ t.kategori }}: {{ t.jam }} jam &nbsp;{% endfor %}{% endif %}
+</div>
+
+<h2>Jadwal Mingguan</h2>
+<table class="grid">
+  <tr><th style="width:110px">Jam ke</th>
+      {% for h in hari %}<th>{{ h }}</th>{% endfor %}</tr>
+  {% for w in waktu %}
+  <tr>
+    <td class="jam">{{ w.jam_ke }}<br><small>{{ w.jam_mulai }}–{{ w.jam_selesai }}</small></td>
+    {% for h in hari %}
+      {% set c = grid.get((h, w.jam_ke)) %}
+      <td>
+        {% if c %}
+          <b>{{ c.rombel }}</b><br><small>{{ c.mapel or '' }}</small>
+        {% else %}<span class="kosong">–</span>{% endif %}
+      </td>
+      {% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Uraian Plot (SK Pembagian Tugas)</h2>
+<div class="kartu">
+  <table class="grid">
+    <tr><th>Rombel</th><th>Mapel</th><th>Jam/minggu</th></tr>
+    {% for p in plot %}
+    <tr><td>{{ p.rombel }}</td><td>{{ p.mapel }}</td><td>{{ p.jam }}</td></tr>
+    {% else %}<tr><td colspan="3" class="kosong">Tidak ada plot.</td></tr>{% endfor %}
+  </table>
+</div>
+
+<div class="kartu" style="max-width:340px">
+  <h2 style="margin-top:0">Ganti Password</h2>
+  <form class="tumpuk" method="post" action="{{ url_for('guru_password') }}">
+    <label>Password baru (min 6 karakter)</label>
+    <input name="password" type="password" required>
+    <label>Konfirmasi</label>
+    <input name="password2" type="password" required>
+    <p><button type="submit">Simpan</button></p>
+  </form>
+</div>
+{% endblock %}

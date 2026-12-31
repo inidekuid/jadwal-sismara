@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Validasi Jadwal{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin') }}">&larr; Kembali</a></p>
+<h1>Validasi Jadwal</h1>
+<p style="color:#444">
+  Semua pemeriksaan dihitung untuk periode aktif saja:
+  <b>{% if periode %}{{ periode.tahun_ajaran }} — {{ periode.semester }}{% endif %}</b>.
+</p>
+
+<div class="kartu">
+  <h2 style="margin-top:0">
+    1. Konflik guru (terjadwal di dua rombel pada hari+jam sama)
+    — {{ hasil.konflik|length }} temuan
+  </h2>
+  {% if hasil.konflik %}
+  <table class="grid"><tr><th>Hari</th><th>Jam</th><th>Guru</th><th>Rombel</th></tr>
+    {% for k in hasil.konflik %}
+    <tr><td>{{ k['hari'] }}</td><td>{{ k['jam_ke'] }}</td>
+        <td style="text-align:left">{{ k['kode'] }} — {{ k['nama'] }}</td>
+        <td>{{ k['rombel_set'] }}</td></tr>
+    {% endfor %}</table>
+  {% else %}<p>Tidak ada konflik. Semua guru hanya di satu rombel per slot waktu.</p>{% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">2. Sel jadwal kosong — {{ hasil.kosong|length }} sel</h2>
+  {% if hasil.kosong %}
+    <p>Slot legal: Senin–Kamis jam 1–10, Jumat jam 1–8.
+       (Sel kosong sah bila memang tidak ada KBM, misal Jumat sore.)</p>
+    <p style="font-size:14px">{% for k in hasil.kosong[:40] %}<span class="tag">{{ k }}</span> {% endfor %}
+    {% if hasil.kosong|length > 40 %}… dan {{ hasil.kosong|length - 40 }} lainnya{% endif %}</p>
+  {% else %}<p>Tidak ada sel kosong.</p>{% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">
+    3. Sel dengan guru tidak dikenal — {{ hasil.kode_lepas|length }}
+  </h2>
+  {% if hasil.kode_lepas %}
+  <table class="grid"><tr><th>Hari</th><th>Jam</th><th>Kode di jadwal</th><th>Rombel</th></tr>
+    {% for k in hasil.kode_lepas[:30] %}
+    <tr><td>{{ k['hari'] }}</td><td>{{ k['jam_ke'] }}</td>
+        <td>{{ k['kode_guru'] }}</td><td>{{ k['rombel'] }}</td></tr>
+    {% endfor %}</table>
+  {% else %}<p>Bagus — semua sel terikat guru yang dikenali.</p>{% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">
+    4. Guru pensiun masih terjadwal — {{ hasil.pensiun_terjadwal|length }}
+  </h2>
+  {% if hasil.pensiun_terjadwal %}
+  <p>Guru berikut sudah pensiun tetapi masih memegang sel jadwal.
+     Ganti pengajar lewat Edit Sel Jadwal, lalu hancurkan sel yang dia pegang.</p>
+  <table class="grid"><tr><th>Kode</th><th>Nama</th><th>Sel terjadwal</th></tr>
+    {% for k in hasil.pensiun_terjadwal %}
+    <tr><td>{{ k['kode'] }}</td><td style="text-align:left">{{ k['nama'] }}</td><td>{{ k['n_sel'] }}</td></tr>
+    {% endfor %}</table>
+  {% else %}<p>Tidak ada guru pensiun yang masih terjadwal.</p>{% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">
+    5. Jadwal di luar plot SK — {{ hasil.bukan_plot|length }} kombinasi (guru, rombel)
+  </h2>
+  {% if hasil.bukan_plot %}
+  <table class="grid"><tr><th>Guru</th><th>Rombel</th></tr>
+    {% for k in hasil.bukan_plot[:30] %}
+    <tr><td>{{ k['kode'] }} — {{ k['nama'] }}</td><td>{{ k['rombel'] }}</td></tr>
+    {% endfor %}</table>
+  <p style="color:#444">Bisa bermakna jadwal pengganti guru pensiun / perubahan SK terbaru.</p>
+  {% else %}<p>Semua pasangan (guru, rombel) di jadwal ada di plot SK.</p>{% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">6. Selisih jam terjadwal vs plot SK per guru</h2>
+  <p style="color:#444;font-size:13px;margin-top:0">
+    Guru BK pada jenjang yang tidak dipilih di halaman Generate Otomatis tidak
+    masuk grid. Guru agama non-Islam juga tidak masuk grid karena kelas
+    mengikuti jadwal agama Islam. Guru dengan tugas tambahan <b>Kepala
+    Sekolah</b> tidak dijadwalkan mengajar. Selisih bagi mereka adalah wajar.
+  </p>
+  {% if hasil.selisih %}
+  <table class="grid"><tr><th>Kode</th><th>Nama</th><th>Status</th><th>Plot SK</th><th>Terjadwal</th><th>Selisih</th></tr>
+    {% for s in hasil.selisih %}
+    <tr><td>{{ s['kode'] }}</td><td style="text-align:left">{{ s['nama'] }}</td>
+        <td>{{ s['status'] }}</td><td>{{ s['plot'] }}</td><td>{{ s['jadwal'] }}</td>
+        <td>{{ s['jadwal'] - s['plot'] }}</td></tr>
+    {% endfor %}</table>
+  {% else %}<p>Tidak ada selisih.</p>{% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">
+    7. Kuota plot terlampaui — {{ hasil.lebih|length }} kombinasi
+  </h2>
+  <p style="color:#444;font-size:13px;margin-top:0">
+    Jam terjadwal lebih banyak dari jam plot untuk guru + mapel + kelas yang sama.
+  </p>
+  {% if hasil.lebih %}
+  <table class="grid">
+    <tr><th>Guru</th><th>Mapel</th><th>Kelas</th><th>Plot</th><th>Terjadwal</th><th>Lebih</th></tr>
+    {% for k in hasil.lebih %}
+    <tr><td>{{ k['kode'] }}</td><td style="text-align:left">{{ k['mapel'] }}</td>
+        <td>{{ k['rombel'] }}</td><td>{{ k['plot'] }}</td>
+        <td>{{ k['jadwal'] }}</td>
+        <td style="font-weight:700">{{ k['jadwal'] - k['plot'] }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p>Tidak ada kuota yang terlampaui.</p>{% endif %}
+</div>
+
+<div class="kartu">
+  <h2 style="margin-top:0">
+    8. Piket bentrok jam mengajar — {{ hasil.piket_bentrok|length }}
+  </h2>
+  <p style="color:#444;font-size:13px;margin-top:0">
+    Muncul bila jadwal pelajaran diubah setelah piket ditetapkan.
+  </p>
+  {% if hasil.piket_bentrok %}
+  <table class="grid"><tr><th>Hari</th><th>Jam</th><th>Guru</th><th>Mengajar di</th></tr>
+    {% for k in hasil.piket_bentrok %}
+    <tr><td>{{ k['hari'] }}</td><td>{{ k['jam_ke'] }}</td>
+        <td>{{ k['kode'] }} — {{ k['nama'] }}</td><td>{{ k['rombel'] }}</td></tr>
+    {% endfor %}</table>
+  {% else %}<p>Tidak ada piket yang bentrok dengan jam mengajar.</p>{% endif %}
+</div>
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <a class="tombol" href="{{ url_for('admin_jadwal') }}">&larr; Perbaiki Jadwal</a>
+  <span style="flex:1"></span>
+  <a class="tombol putih" href="{{ url_for('admin_piket') }}">Jadwal Piket</a>
+  <a class="tombol" href="{{ url_for('admin_preview') }}">Preview &amp; Cetak →</a>
+</div>
+{% endblock %}

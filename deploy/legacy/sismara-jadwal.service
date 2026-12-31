@@ -1,0 +1,16 @@
+# Arsip konfigurasi systemd lama (sebelum migrasi ke Docker).
+# Jangan diaktifkan bersamaan dengan container Docker di port 127.0.0.1:5000.
+[Unit]
+Description=Sismara Jadwal (Flask)
+After=network.target
+
+[Service]
+User=pakto
+Group=www-data
+WorkingDirectory=/var/www/html/sismara/jadwal
+ExecStart=/usr/bin/python3 /var/www/html/sismara/jadwal/app.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview {{ judul }} — SMAN 1 Jepara</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  body { font-family:'IBM Plex Sans',system-ui,'Segoe UI',Arial,sans-serif; margin:20px; color:#111; }
+  h1 { margin:0 0 4px; }
+  .sub { color:#444; margin-bottom:16px; }
+  table.pj { border-collapse:collapse; width:100%; margin-top:10px; }
+  table.pj th, table.pj td { border:1px solid #111; padding:5px 7px; text-align:center; font-size:13px; }
+  table.pj th { background:#f3f3f3; font-weight:600; }
+  td.jam { background:#f3f3f3; font-family:'IBM Plex Mono',monospace; font-weight:600; }
+  .kosong { color:#666; }
+  .kegiatan { background:#e5e5e5; font-weight:600; letter-spacing:.08em; }
+  @media print { .noprint { display:none; } }
+  .noprint { margin-bottom:14px; }
+</style>
+</head>
+<body>
+<div class="noprint">
+  <a href="{{ url_for('admin_preview') }}">&larr; Pilih jadwal lain</a> &nbsp;
+  <button onclick="window.print()">Cetak / Simpan PDF</button>
+</div>
+<h1>Jadwal {{ 'Kelas' if pas == 'rombel' else 'Guru' }}: {{ judul }}</h1>
+<div class="sub">{{ sekolah }}{% if periode %} — {{ periode.tahun_ajaran }} — Semester {{ periode.semester }}{% endif %}</div>
+
+<table class="pj">
+  <tr><th style="width:100px">Jam ke</th>
+      {% for h in hari %}<th>{{ h }}</th>{% endfor %}</tr>
+  {% for w in waktu %}
+  <tr>
+    <td class="jam">{{ w.jam_ke }}<br><small>{{ w.jam_mulai }}–{{ w.jam_selesai }}</small></td>
+    {% for h in hari %}
+      {% set c = grid.get((h, w.jam_ke)) %}
+      {% if pas == 'rombel' %}
+        {% if w.jam_ke == 1 and h == 'Senin' and not c %}
+        <td class="kegiatan">UPACARA</td>
+        {% else %}
+        <td>
+          {% if c %}<b>{{ c.kode_guru if c.kode_guru else '-' }}</b><br><small>{{ c.guru or '' }}</small><br><small>{{ c.mapel or '' }}</small>
+          {% else %}<span class="kosong">—</span>{% endif %}
+        </td>
+        {% endif %}
+      {% else %}
+        <td>
+          {% if c %}<b>{{ c.rombel }}</b><br><small>{{ c.mapel or '' }}</small>
+          {% else %}<span class="kosong">—</span>{% endif %}
+        </td>
+      {% endif %}
+    {% endfor %}
+  </tr>
+  {% endfor %}
+</table>
+</body>
+</html>

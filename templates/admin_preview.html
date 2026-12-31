@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Preview Jadwal{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
+<h1>Preview &amp; Cetak Jadwal</h1>
+<p style="color:#444">
+  Versi bersih siap cetak (Ctrl+P) per kelas atau per guru.
+  {% if periode %}Periode aktif: <b>{{ periode.tahun_ajaran }} — {{ periode.semester }}</b>.{% endif %}
+</p>
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <span class="tag">Hasil akhir</span>
+  <span style="flex:1;color:#444;font-size:13px">
+    Sebelum mencetak, pastikan halaman Validasi tidak menunjukkan konflik.
+  </span>
+  <a class="tombol" href="{{ url_for('admin_validasi') }}">Validasi Jadwal</a>
+</div>
+
+{% for t in ['X','XI','XII'] %}
+<div class="kartu">
+  <b>Jadwal Kelas {{ t }}</b>
+  <div class="rombel-grid" style="margin-top:8px">
+    {% for r in rombels if r.kode.startswith(t + '.') %}
+      <a href="{{ url_for('preview_rombel', kode=r.kode) }}">{{ r.kode }}</a>
+    {% endfor %}
+  </div>
+</div>
+{% endfor %}
+
+<div class="kartu">
+  <b>Jadwal Ajar — Master Grid</b>
+  <div style="margin-top:8px">
+    <a class="tombol" href="{{ url_for('preview_ajar') }}">Cetak Jadwal Ajar (semua kelas) →</a>
+  </div>
+</div>
+<div class="kartu">
+  <b>Jadwal Per Guru</b>
+  <div class="rombel-grid" style="margin-top:8px">
+    {% for g in gurus %}
+      <a href="{{ url_for('preview_guru', gid=g.id) }}">{{ g.kode }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="kartu">
+  <b>Jadwal Piket</b>
+  <div style="margin-top:8px">
+    <a class="tombol" href="{{ url_for('preview_piket') }}">Cetak Jadwal Piket →</a>
+  </div>
+</div>
+
+<div class="kartu">
+  <b>Pengawasan TES</b>
+  <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <a class="tombol" href="{{ url_for('preview_pengawasan_jadwal') }}">Cetak Jadwal Pengawas Ruang →</a>
+    <a class="tombol putih" href="{{ url_for('preview_pengawasan') }}">Cetak Rekap per Guru →</a>
+    <span style="color:#444;font-size:13px">
+      Jadwal matriks hari × sesi × ruang siap cetak A4 landscape, serta rekap beban tiap guru
+      (ikut diperbarui otomatis ke <code>laporan_pengawasan_tes.html</code> setiap penugasan berubah).
+    </span>
+  </div>
+</div>
+
+<div class="kartu">
+  <a class="tombol" href="{{ url_for('admin_piket') }}">&larr; Kembali ke Piket</a>
+  <a class="tombol putih" style="margin-left:8px"
+     href="{{ url_for('admin_periode') }}">Kelola Periode</a>
+</div>
+{% endblock %}

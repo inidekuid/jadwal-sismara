@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Jadwal Ajar{% endblock %} — SMAN 1 Jepara</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --hitam:#111; --garis:#d4d4d4; --abu:#f3f3f3; }
+  * { box-sizing:border-box; }
+  body { font-family:'IBM Plex Sans',system-ui,'Segoe UI',Arial,sans-serif; margin:0; background:#fff; color:#111; }
+  button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid #111; outline-offset:2px; }
+  input:not([type=checkbox]):not([type=radio]), select { border:1px solid #111; border-radius:0; background:#fff; font-family:inherit; font-size:14px; color:#111; }
+  header { background:#111; color:#fff; padding:10px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  header a { color:#fff; text-decoration:none; }
+  header a:hover { text-decoration:underline; }
+  header .tag { background:#333; color:#fff; }
+  main { max-width:1800px; margin:0 auto; padding:16px 24px 40px; }
+  h1, h2 { color:#111; }
+  a { color:#111; }
+  table.grid { border-collapse:collapse; width:100%; background:#fff; }
+  table.grid th, table.grid td { border:1px solid #d4d4d4; padding:6px 8px; text-align:center; font-size:14px; }
+  table.grid th { background:#111; color:#fff; font-weight:600; }
+  table.grid td.jam { background:#f3f3f3; font-family:'IBM Plex Mono',monospace; font-weight:600; white-space:nowrap; }
+  .kosong { color:#666; }
+  a.tombol, button, input[type=submit] { background:#111; color:#fff; border:1px solid #111; padding:7px 14px; border-radius:0; cursor:pointer; font-size:14px; font-family:inherit; text-decoration:none; display:inline-block; }
+  a.tombol:hover, input[type=submit]:hover { background:#333; }
+  a.tombol.putih, button.putih { background:#fff; color:#111; }
+  a.tombol.putih:hover, button.putih:hover { background:#f2f2f2; }
+  button.hapus, a.hapus { background:#fff; color:#111; font-weight:600; }
+  button.hapus:hover, a.hapus:hover { background:#f2f2f2; }
+  .kartu { background:#fff; border:1px solid #111; border-radius:0; padding:16px; margin-bottom:16px; }
+  .flash { background:#f2f2f2; border:1px solid #111; padding:8px 12px; border-radius:0; margin-bottom:12px; }
+  form.tumpuk label { display:block; margin-top:10px; font-weight:600; }
+  form.tumpuk input, form.tumpuk select { width:100%; padding:7px; margin-top:3px; }
+  .rombel-grid { display:flex; flex-wrap:wrap; gap:8px; }
+  .rombel-grid a { padding:8px 12px; background:#fff; border:1px solid #111; border-radius:0; text-decoration:none; color:#111; }
+  .rombel-grid a:hover { background:#f2f2f2; }
+  .tag { display:inline-block; background:#e5e5e5; color:#111; border-radius:0; padding:2px 8px; font-size:12px; }
+  @media (max-width:900px) { main { padding:12px 12px 32px; } }
+</style>
+</head>
+<body>
+<header>
+  <div><strong>SMAN 1 Jepara</strong> — Aplikasi Penjadwalan</div>
+  <nav>
+    {% if periode %}<span class="tag" style="margin-right:12px">{{ periode.tahun_ajaran }} · {{ periode.semester }}</span>{% endif %}
+    {% if session.get('role') %}<span style="margin-right:14px">{{ session.get('nama') }}</span>
+    <a href="{{ url_for('index') }}">Beranda</a>
+    <a href="{{ url_for('logout') }}" style="margin-left:12px">Keluar</a>{% else %}<a href="{{ url_for('login') }}">Masuk</a>{% endif %}
+  </nav>
+</header>
+<main>
+  {% with p = get_flashed_messages() %}
+    {% if p %}{% for m in p %}<div class="flash">{{ m }}</div>{% endfor %}{% endif %}
+  {% endwith %}
+  {% block isi %}{% endblock %}
+</main>
+</body>
+</html>

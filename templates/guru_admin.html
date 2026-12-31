@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Kelola Guru{% endblock %}
+{% block isi %}
+<p><a href="{{ url_for('admin') }}">&larr; Kembali</a></p>
+<h1>Kelola Guru</h1>
+<p><span class="tag">Langkah 2 dari 7</span>
+  <span style="color:#444;font-size:13px">Data guru dipakai bersama semua periode.</span></p>
+<p style="color:#444">Guru yang <b>pensiun</b> kedudukannya <i>tidak lebih bisa login</i> dan kodenya <b>bisa dipakai ulang</b> guru penggantinya.</p>
+<p style="color:#444">
+  Semua guru berstatus aktif. <b>Kepala Sekolah</b> dan <b>Tim Manajemen</b>
+  dicatat sebagai <b>tugas tambahan</b> pada masing-masing guru.
+  Kepala Sekolah tidak dijadwalkan mengajar dan tidak mendapat piket;
+  Tim Manajemen tetap mengajar, tetapi tidak mendapat piket.
+</p>
+
+<div class="kartu">
+  <h2 style="margin-top:0">Tambah Guru Baru</h2>
+  <form class="tumpuk" method="post" action="{{ url_for('admin_guru_tambah') }}"
+        style="display:flex; gap:10px; flex-wrap:wrap; align-items:end">
+    <div><label>Kode</label><input name="kode" required size="4" placeholder="A73"></div>
+    <div style="flex:1"><label>Nama</label><input name="nama" required size="28" placeholder="Nama lengkap"></div>
+    <div><label>NIP</label><input name="nip" size="20" placeholder="opsional"></div>
+    <div><label>Mapel utama</label><input name="mapel_utama" size="18" placeholder="opsional"></div>
+    <button type="submit">Tambah</button>
+  </form>
+</div>
+
+<div class="kartu">
+  <table class="grid">
+    <tr><th>Kode</th><th>Nama</th><th>NIP</th><th>Mapel utama</th><th>Tugas Tambahan</th><th>Status</th><th>Sel jadwal</th><th>Aksi</th></tr>
+    {% for g in gurus %}
+    <tr>
+      <td><b>{{ g['kode'] }}</b></td>
+      <td style="text-align:left">{{ g['nama'] }}</td>
+      <td style="font-size:12px">{{ g['nip'] or '—' }}</td>
+      <td>{{ g['mapel_utama'] or '-' }}</td>
+      <td style="text-align:left;font-size:12px">{{ g['tugas'] or '—' }}</td>
+      <td>
+        {% if g['status'] == 'aktif' %}
+          <span class="tag" style="background:#111;color:#fff">aktif</span>
+        {% else %}
+          <span class="tag" style="background:#e5e5e5;color:#444">pensiun</span>
+        {% endif %}
+      </td>
+      <td>{{ g['jadwal_n'] }}</td>
+      <td>
+        <a class="tombol" style="padding:4px 10px" href="{{ url_for('admin_guru_edit', gid=g['id']) }}">Edit</a>
+        {% if g['status'] == 'aktif' %}
+        <form method="post" action="{{ url_for('admin_guru_pensiun', gid=g['id']) }}" style="display:inline"
+              onsubmit="return confirm('Tandai {{ g['nama'] }} ({{ g['kode'] }}) sebagai pensiun?')">
+          <button type="submit" class="hapus" style="padding:4px 10px">Pensiunkan</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="kartu">
+  <a class="tombol" href="{{ url_for('admin_mapel') }}">
+    Lanjut ke Langkah 3: Mapel →
+  </a>
+</div>
+{% endblock %}
