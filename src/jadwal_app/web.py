@@ -1864,17 +1864,39 @@ def _pengawasan_kecuali_kode():
 
 
 def _guru_ids_kategori(con, pid, kategori):
-    """Guru yang punya tugas tambahan tertentu pada periode aktif."""
+    """Guru yang punya tugas tambahan tertentu pada periode aktif.
+
+    Kategori dicocokkan persis atau berawalan (mis. ``tim manajemen`` juga
+    mencakup ``Tim Manajemen Bidang Kurikulum/Kesiswaan/Sarpras/Humas``).
+    """
     if not pid:
         return set()
-    kat = [k.lower() for k in kategori if k]
+    kat = [str(k).lower().strip() for k in kategori if str(k).strip()]
     if not kat:
         return set()
-    tanda = ",".join("?" * len(kat))
+    syarat = []
+    params = [pid]
+    for k in kat:
+        syarat.append(
+            "(LOWER(TRIM(kategori)) = ? OR LOWER(TRIM(kategori)) LIKE ?)")
+        params.extend([k, f"{k} %"])
     return {r[0] for r in con.execute(
         f"""SELECT DISTINCT guru_id FROM tugas_tambahan
-             WHERE periode_id=? AND LOWER(TRIM(kategori)) IN ({tanda})""",
-        (pid, *kat))}
+             WHERE periode_id=? AND ({' OR '.join(syarat)})""",
+        tuple(params))}
+
+
+def _kondisi_piket_dilarang(alias=""):
+    """Kondisi SQL guru yang tidak boleh mendapat piket.
+
+    Mencakup Kepala Sekolah, Wakil Kepala Sekolah, dan semua Tim Manajemen
+    (``Tim Manajemen Bidang ...``).
+    """
+    kol = f"{alias}.kategori" if alias else "kategori"
+    return (
+        f"(LOWER(TRIM({kol})) IN ('kepala sekolah','wakil kepala sekolah') "
+        f"OR LOWER(TRIM({kol})) LIKE 'tim manajemen%')"
+    )
 
 
 def _pelajaran_efektif(con, pid, bk_tingkat=None):
@@ -4174,15 +4196,14 @@ def admin_piket():
     # Grid piket saat ini: {(hari, jam_ke): [dict, ...]}
     grid_piket = {}
     for r in con.execute(
-            """SELECT p.hari, p.jam_ke, p.id AS piket_id, p.catatan,
+            f"""SELECT p.hari, p.jam_ke, p.id AS piket_id, p.catatan,
                       g.id AS gid, g.kode, g.nama
                  FROM jadwal_piket p
                  JOIN guru g ON g.id = p.guru_id
                 WHERE p.periode_id=? AND NOT EXISTS (
                       SELECT 1 FROM tugas_tambahan t
                        WHERE t.periode_id=p.periode_id AND t.guru_id=g.id
-                         AND LOWER(TRIM(t.kategori)) IN
-                             ('kepala sekolah','wakil kepala sekolah','tim manajemen'))
+                         AND {_kondisi_piket_dilarang('t')})
                 ORDER BY p.hari, p.jam_ke, g.kode""", (pid,)):
         grid_piket.setdefault((r["hari"], r["jam_ke"]), []).append(dict(r))
 
@@ -4195,12 +4216,11 @@ def admin_piket():
 
     # Guru tersedia per slot: list of dict agar Jinja2 bisa pakai .id .kode .nama
     gurus_all = [dict(r) for r in con.execute(
-        """SELECT id, kode, nama FROM guru
+        f"""SELECT id, kode, nama FROM guru
             WHERE status='aktif' AND id NOT IN
                   (SELECT guru_id FROM tugas_tambahan
                     WHERE periode_id=?
-                      AND LOWER(TRIM(kategori)) IN
-                          ('kepala sekolah','wakil kepala sekolah','tim manajemen'))
+                      AND {_kondisi_piket_dilarang()})
             ORDER BY kode""", (pid,))]
 
     # Ringkasan beban piket per guru (jumlah slot)
@@ -4362,20 +4382,19 @@ def admin_piket_auto():
         con.execute("DELETE FROM jadwal_piket WHERE periode_id=?", (pid,))
         con.commit()
 
-    # Kepsek & tim manajemen tidak boleh bertugas piket.
+    # Kepsek, wakil kepsek, & semua tim manajemen tidak boleh bertugas piket.
+    kondisi = _kondisi_piket_dilarang()
     con.execute(
-        """DELETE FROM jadwal_piket WHERE periode_id=? AND guru_id IN
+        f"""DELETE FROM jadwal_piket WHERE periode_id=? AND guru_id IN
                (SELECT guru_id FROM tugas_tambahan WHERE periode_id=?
-                 AND LOWER(TRIM(kategori)) IN
-                     ('kepala sekolah','wakil kepala sekolah','tim manajemen'))""",
+                 AND {kondisi})""",
         (pid, pid))
     con.commit()
 
     gurus_aktif = con.execute(
-        """SELECT id, kode FROM guru WHERE status='aktif' AND id NOT IN
+        f"""SELECT id, kode FROM guru WHERE status='aktif' AND id NOT IN
                (SELECT guru_id FROM tugas_tambahan WHERE periode_id=?
-                 AND LOWER(TRIM(kategori)) IN
-                     ('kepala sekolah','wakil kepala sekolah','tim manajemen'))
+                 AND {kondisi})
             ORDER BY kode""", (pid,)
     ).fetchall()
 
