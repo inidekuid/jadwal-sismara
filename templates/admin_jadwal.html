@@ -103,6 +103,7 @@
   <a class="btn dark" href="{{ url_for('admin_generate') }}">Generate Otomatis</a>
   <a class="btn" href="{{ url_for('admin_aturan') }}">Aturan Hari &amp; MGMP</a>
   <a class="btn" href="{{ url_for('admin_validasi') }}">Validasi Jadwal</a>
+  <a class="btn" href="{{ url_for('admin_import') }}#jadwal">Import Jadwal (.xlsx)</a>
   <a class="btn" href="{{ url_for('preview_ajar') }}">Cetak Jadwal Ajar →</a>
   {% if ada_riwayat %}
   <form method="post" action="{{ url_for('admin_generate_undo') }}" style="display:inline"

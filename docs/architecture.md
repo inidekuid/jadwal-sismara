@@ -27,6 +27,7 @@ Modul dan perannya:
 | `src/jadwal_app/penjadwal.py` | Mesin generate jadwal KBM — **murni Python tanpa Flask/DB**; menerima list dict, mengembalikan list dict | stdlib (`random`, `time`) |
 | `src/jadwal_app/pengawasan.py` | Mesin generate pengawasan TES (2-pass) & penerjemah aturan AI multi-platform (OpenAI-compatible) — **murni Python tanpa Flask/DB** | stdlib (`json`, `random`, `re`, `secrets`, `urllib`) |
 | `src/jadwal_app/sinkron_api.py` | Endpoint JSON read-only `/api/v1/sinkron/*` + manajemen token | Flask, `hmac` |
+| `src/jadwal_app/impor.py` | Parser & importer Excel data guru, kelas, plot mingguan, jadwal; seed daftar mapel standar SMA | openpyxl, Werkzeug |
 | `scripts/konversi_jadwal.py` | Skrip sekali-jalan: Excel SK + PDF jadwal → SQLite | openpyxl, pdfplumber (tidak dipakai server) |
 | `scripts/impor_jadwal_tes.py` | Skrip impor: PDF jadwal penilaian sumatif → tabel `tes_jadwal` + parameter hari/sesi pengawasan TES | pdfplumber (tidak dipakai server) |
 | `templates/` | 25 halaman Jinja2: dasbor, form admin, grid jadwal, pengawasan, halaman cetak | — |

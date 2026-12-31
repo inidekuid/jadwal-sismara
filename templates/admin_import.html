@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Import Data{% endblock %}
+{% block isi %}
+<style>
+  .imp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  .imp-card { border:1px solid #111; padding:16px; background:#fff; }
+  .imp-card h2 { margin:0 0 6px; font-size:18px; }
+  .imp-card p { color:#444; font-size:13px; line-height:1.5; }
+  .imp-card label { display:block; margin-top:10px; font-weight:600; font-size:13px; }
+  .imp-card input[type=file] { width:100%; margin-top:4px; padding:6px; border:1px solid #111; background:#fff; }
+  .imp-card select { width:100%; margin-top:4px; padding:6px; }
+  .imp-card .catatan { font-size:12px; color:#555; margin-top:10px; }
+  .imp-card .tombol, .imp-card button { margin-top:12px; }
+  .imp-ringkas { display:flex; gap:18px; flex-wrap:wrap; font-size:13px; }
+  .imp-ringkas b { font-family:'IBM Plex Mono',monospace; font-size:16px; }
+</style>
+
+<p><a href="{{ url_for('admin') }}">&larr; Menu Admin</a></p>
+<h1>Import Data Referensi &amp; Jadwal</h1>
+<p style="color:#444;max-width:900px">
+  Gunakan halaman ini untuk mengisi instalasi baru atau memperbarui data dari file Excel.
+  Format acuan tersedia di folder <code>local/sumber/</code>:
+  <code>Data_guru.xlsx</code>, <code>kelas.xlsx</code>,
+  <code>plot_mengajar_perminggu.xlsx</code>, dan <code>jadwal_pelajaran.xlsx</code>.
+</p>
+
+<div class="kartu">
+  <div class="imp-ringkas">
+    <div>Guru<br><b>{{ ringkas.guru }}</b></div>
+    <div>Mapel<br><b>{{ ringkas.mapel }}</b></div>
+    <div>Kelas<br><b>{{ ringkas.rombel }}</b></div>
+    <div>Mapel bawaan SMA<br><b>{{ ringkas.mapel_bawaan }}</b></div>
+  </div>
+  <p style="margin:10px 0 0;color:#444;font-size:13px">
+    Mapel standar SMA sudah otomatis tersedia saat instalasi baru.
+    Import guru &amp; kelas bersifat global (semua periode); import plot &amp; jadwal masuk ke periode tujuan.
+    Setiap import membuat backup database otomatis lebih dulu.
+  </p>
+</div>
+
+<div class="imp-grid">
+  <div class="imp-card" id="guru">
+    <h2>1. Data Guru</h2>
+    <p>Format <code>Data_guru.xlsx</code>: kolom <b>NO, NIP, Nama, Kodeguru, Status</b>.
+       Guru dicocokkan berdasarkan kode guru; data yang sudah ada diperbarui, yang belum ditambahkan.
+       Password awal guru baru = kode guru.</p>
+    <form method="post" action="{{ url_for('admin_import_guru') }}" enctype="multipart/form-data">
+      <label>File Excel (.xlsx)</label>
+      <input type="file" name="file" accept=".xlsx" required>
+      <button type="submit">Import Data Guru</button>
+    </form>
+    <div class="catatan">Data guru tidak terikat periode.</div>
+  </div>
+
+  <div class="imp-card" id="kelas">
+    <h2>2. Data Kelas (Rombel)</h2>
+    <p>Format <code>kelas.xlsx</code>: kolom <b>Kode, Tingkat</b> (contoh <code>X.1</code>, tingkat <code>X</code>).
+       Kelas yang sudah ada diperbarui, yang belum ditambahkan.</p>
+    <form method="post" action="{{ url_for('admin_import_kelas') }}" enctype="multipart/form-data">
+      <label>File Excel (.xlsx)</label>
+      <input type="file" name="file" accept=".xlsx" required>
+      <button type="submit">Import Data Kelas</button>
+    </form>
+    <div class="catatan">Data kelas tidak terikat periode.</div>
+  </div>
+
+  <div class="imp-card" id="plot">
+    <h2>3. Plot Guru Mengajar Mingguan</h2>
+    <p>Format <code>plot_mengajar_perminggu.xlsx</code>: sheet <b>entri jam ajar</b>
+       dengan kolom guru, mata pelajaran, jam per kelas (X.1..XII.11), dan tugas tambahan.
+       Plot &amp; tugas tambahan masuk ke periode tujuan.</p>
+    <form method="post" action="{{ url_for('admin_import_plot') }}" enctype="multipart/form-data">
+      <label>Periode tujuan</label>
+      <select name="periode_id" required>
+        {% for p in periods %}
+        <option value="{{ p.id }}" {% if p.id == periode_aktif_id %}selected{% endif %}>
+          #{{ p.id }} — {{ p.tahun_ajaran }} {{ p.semester }}{% if p.aktif %} (aktif){% endif %}
+          · {{ p.plot_n }} plot / {{ p.plot_jam }} jam / {{ p.tugas_n }} tugas
+        </option>
+        {% endfor %}
+      </select>
+      <label>Mode import</label>
+      <select name="mode">
+        <option value="gabung">Gabung / perbarui — data lama yang tidak ada di file dipertahankan</option>
+        <option value="ganti">Ganti seluruh plot &amp; tugas tambahan periode tujuan dengan isi file</option>
+      </select>
+      <label>File Excel (.xlsx)</label>
+      <input type="file" name="file" accept=".xlsx" required>
+      <button type="submit">Import Plot Mingguan</button>
+    </form>
+    <div class="catatan">Guru dan kelas harus sudah ada sebelum import plot.</div>
+  </div>
+
+  <div class="imp-card" id="jadwal">
+    <h2>4. Jadwal Pelajaran</h2>
+    <p>Format <code>jadwal_pelajaran.xlsx</code>: sheet jadwal dengan kolom
+       <b>Hari, Jam ke-, Waktu</b> dan kolom kelas <code>X.1..XII.11</code> berisi kode guru.
+       Jadwal masuk ke periode tujuan; mapel tiap sel diambil dari plot mingguan.</p>
+    <form method="post" action="{{ url_for('admin_import_jadwal') }}" enctype="multipart/form-data">
+      <label>Periode tujuan</label>
+      <select name="periode_id" required>
+        {% for p in periods %}
+        <option value="{{ p.id }}" {% if p.id == periode_aktif_id %}selected{% endif %}>
+          #{{ p.id }} — {{ p.tahun_ajaran }} {{ p.semester }}{% if p.aktif %} (aktif){% endif %}
+          · {{ p.jadwal_n }} sel
+        </option>
+        {% endfor %}
+      </select>
+      <label>Mode import</label>
+      <select name="mode">
+        <option value="ganti">Ganti seluruh jadwal periode tujuan dengan isi file (disarankan)</option>
+        <option value="gabung">Gabung / perbarui sel yang ada di file saja</option>
+      </select>
+      <label>File Excel (.xlsx)</label>
+      <input type="file" name="file" accept=".xlsx" required>
+      <button type="submit">Import Jadwal</button>
+    </form>
+    <div class="catatan">Import plot mingguan terlebih dahulu agar mapel tiap sel terisi benar.</div>
+  </div>
+</div>
+
+<div class="kartu" style="margin-top:16px">
+  <a class="tombol putih" href="{{ url_for('admin') }}">&larr; Kembali ke Menu Admin</a>
+</div>
+{% endblock %}

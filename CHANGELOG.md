@@ -14,6 +14,12 @@ dan versi mengikuti [Semantic Versioning](https://semver.org/lang/id/).
 - Docker multi-layer dengan Gunicorn (`Dockerfile`, `compose.yaml`, `gunicorn.conf.py`) serta entrypoint inisialisasi database.
 - CI/CD GitHub Actions (`.github/workflows/ci-cd.yml`): test otomatis, build & push image ke GHCR, deploy SSH ke server.
 - Konfigurasi reverse proxy dan skrip deploy manual di `deploy/`.
+- Halaman **Admin → Import Data** (`/admin/import`) untuk impor Excel:
+  - Data guru (`Data_guru.xlsx`: NIP, nama, kode, status) — upsert per kode guru.
+  - Data kelas (`kelas.xlsx`: kode, tingkat) — upsert per kode kelas.
+  - Plot mengajar mingguan (`plot_mengajar_perminggu.xlsx`) — plot_jam + tugas tambahan per periode, mode gabung/ganti.
+  - Jadwal pelajaran (`jadwal_pelajaran.xlsx`) — jadwal_ajar per periode, mapel tiap sel dialokasikan dari plot.
+- Seed otomatis 26 mapel referensi SMA pada instalasi baru (`init_db()` dan `scripts/init_db.py`).
 
 - Impor jadwal ujian resmi dari PDF (`impor_jadwal_tes.py "Jadwal TES.pdf"`):
   mapel per tanggal × sesi × tingkat tersimpan di tabel `tes_jadwal`,

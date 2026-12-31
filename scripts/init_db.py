@@ -34,6 +34,10 @@ def main():
         con.commit()
     finally:
         con.close()
+    # Jalankan migrasi ringan + seed mapel bawaan + periode default.
+    sys.path.insert(0, str(ROOT / "src"))
+    from jadwal_app.web import init_db as init_aplikasi
+    init_aplikasi()
     print(f"Database dibuat: {DB_PATH}")
     return 0
 

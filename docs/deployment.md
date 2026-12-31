@@ -48,7 +48,7 @@ docker compose ps
 curl http://127.0.0.1:5000/healthz
 ```
 
-Jika database belum ada, entrypoint container otomatis membuat skema dari `schema.sql` beserta jam pelajaran bawaan.
+Jika database belum ada, entrypoint container otomatis membuat skema dari `schema.sql` beserta jam pelajaran dan 26 mapel referensi SMA. Untuk sekolah baru, masuk sebagai admin lalu buka **Menu Admin → Import Data** dan unggah file Excel (format acuan di `local/sumber/`): Data Guru → Kelas → Plot Mingguan → Jadwal.
 
 ## 2. Reverse Proxy
 

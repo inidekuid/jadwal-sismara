@@ -21,6 +21,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import json
 import secrets
 
+from . import impor
 from . import pengawasan
 from . import penjadwal
 from . import sinkron_api
@@ -42,6 +43,7 @@ MAKS_KELAS_TOTAL = 36
 app = Flask(__name__, template_folder=str(PROJECT_ROOT / "templates"))
 app.secret_key = os.environ.get(
     "JADWAL_SECRET_KEY", "jadwal-sman1jepara-2026")
+app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 
 
 # ------------------------------------------------------------- database --
@@ -235,6 +237,12 @@ def _hari_bawaan(nama):
     return ""
 
 
+def _seed_mapel_bawaan(con):
+    """Pastikan mapel standar SMA tersedia otomatis pada instalasi baru."""
+    for nama in impor.MAPEL_BAWAAN:
+        con.execute("INSERT OR IGNORE INTO mapel (nama) VALUES (?)", (nama,))
+
+
 def _siapkan_tabel_generate(con):
     """Tabel aturan hari, MGMP, pratinjau generate, dan riwayat/undo."""
     con.execute("""CREATE TABLE IF NOT EXISTS mapel_hari (
@@ -425,6 +433,7 @@ def init_db():
 
     # Migrasi besar: periode (tahun ajaran + semester)
     _migrasi_periode(con)
+    _seed_mapel_bawaan(con)
     _siapkan_tabel_generate(con)
     _siapkan_tabel_pengawasan(con)
 
@@ -3492,6 +3501,178 @@ def admin_generate_undo():
     flash(f"Hasil generate dibatalkan; {len(data)} sel jadwal sebelumnya "
           "dipulihkan.")
     return redirect(url_for("admin_jadwal"))
+
+
+# ------------------------------------------------ admin: import data --
+def _file_excel_upload():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        raise impor.ImportDataError("Pilih file Excel (.xlsx) terlebih dahulu.")
+    if not f.filename.lower().endswith(".xlsx"):
+        raise impor.ImportDataError("File harus berformat .xlsx.")
+    return f
+
+
+def _periode_tujuan_dari_form(con):
+    raw = (request.form.get("periode_id") or "").strip()
+    if raw:
+        try:
+            pid = int(raw)
+        except ValueError:
+            raise impor.ImportDataError("Periode tujuan tidak valid.")
+        if not con.execute("SELECT 1 FROM periode WHERE id=?",
+                           (pid,)).fetchone():
+            raise impor.ImportDataError("Periode tujuan tidak ditemukan.")
+        return pid
+    pid = periode_id(con)
+    if not pid:
+        raise impor.ImportDataError(
+            "Belum ada periode aktif. Buat periode terlebih dahulu.")
+    return pid
+
+
+def _ringkas_warning(stats, limit=4):
+    ws = stats.get("warnings") or []
+    if not ws:
+        return ""
+    teks = "; ".join(ws[:limit])
+    if len(ws) > limit:
+        teks += f"; ... (+{len(ws) - limit} peringatan lain)"
+    return f" Catatan: {teks}"
+
+
+@app.route("/admin/import")
+@login_required("admin")
+def admin_import():
+    con = get_db()
+    periods = [dict(r) for r in con.execute(
+        """SELECT p.id, p.tahun_ajaran, p.semester, p.aktif,
+                  (SELECT COUNT(*) FROM plot_jam x
+                    WHERE x.periode_id=p.id) AS plot_n,
+                  (SELECT COALESCE(SUM(x.jam),0) FROM plot_jam x
+                    WHERE x.periode_id=p.id) AS plot_jam,
+                  (SELECT COUNT(*) FROM tugas_tambahan x
+                    WHERE x.periode_id=p.id) AS tugas_n,
+                  (SELECT COUNT(*) FROM jadwal_ajar x
+                    WHERE x.periode_id=p.id) AS jadwal_n
+             FROM periode p ORDER BY p.aktif DESC, p.id DESC""")]
+    ringkas = {
+        "guru": con.execute("SELECT COUNT(*) FROM guru").fetchone()[0],
+        "mapel": con.execute("SELECT COUNT(*) FROM mapel").fetchone()[0],
+        "rombel": con.execute("SELECT COUNT(*) FROM rombel").fetchone()[0],
+        "mapel_bawaan": len(impor.MAPEL_BAWAAN),
+    }
+    pid_aktif = periode_id(con)
+    con.close()
+    return render_template("admin_import.html", periods=periods,
+                           periode_aktif_id=pid_aktif,
+                           ringkas=ringkas)
+
+
+@app.route("/admin/import/guru", methods=["POST"])
+@login_required("admin")
+def admin_import_guru():
+    try:
+        rows = impor.parse_guru_xlsx(_file_excel_upload())
+        _cadangkan_db("sebelum-import-guru")
+        con = get_db()
+        try:
+            stats = impor.import_guru(con, rows)
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+    except impor.ImportDataError as exc:
+        flash(f"Import data guru gagal: {exc}")
+        return redirect(url_for("admin_import") + "#guru")
+    flash(f"Import data guru selesai: {stats['ditambah']} ditambah, "
+          f"{stats['diperbarui']} diperbarui, {stats['tetap']} tetap. "
+          "Password awal guru baru = kode guru.")
+    return redirect(url_for("admin_import") + "#guru")
+
+
+@app.route("/admin/import/kelas", methods=["POST"])
+@login_required("admin")
+def admin_import_kelas():
+    try:
+        rows = impor.parse_kelas_xlsx(_file_excel_upload())
+        _cadangkan_db("sebelum-import-kelas")
+        con = get_db()
+        try:
+            stats = impor.import_kelas(con, rows)
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+    except impor.ImportDataError as exc:
+        flash(f"Import data kelas gagal: {exc}")
+        return redirect(url_for("admin_import") + "#kelas")
+    flash(f"Import data kelas selesai: {stats['ditambah']} ditambah, "
+          f"{stats['diperbarui']} diperbarui, {stats['tetap']} tetap.")
+    return redirect(url_for("admin_import") + "#kelas")
+
+
+@app.route("/admin/import/plot", methods=["POST"])
+@login_required("admin")
+def admin_import_plot():
+    try:
+        data = impor.parse_plot_xlsx(_file_excel_upload())
+        con = get_db()
+        try:
+            pid = _periode_tujuan_dari_form(con)
+            mode = "ganti" if request.form.get("mode") == "ganti" else "gabung"
+            _cadangkan_db("sebelum-import-plot")
+            stats = impor.import_plot(con, pid, data, mode=mode)
+            _siapkan_tabel_generate(con)
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+    except impor.ImportDataError as exc:
+        flash(f"Import plot mingguan gagal: {exc}")
+        return redirect(url_for("admin_import") + "#plot")
+    flash(f"Import plot mingguan selesai ke periode #{pid}: "
+          f"{stats['plot_ditambah']} plot ditambah, "
+          f"{stats['plot_diubah']} diubah, "
+          f"{stats['plot_dihapus']} plot lama dihapus; "
+          f"{stats['tugas_diproses']} tugas tambahan diproses, "
+          f"{stats['tugas_dihapus']} tugas lama dihapus; "
+          f"{stats['mapel_baru']} mapel baru ditambahkan."
+          + _ringkas_warning(stats))
+    return redirect(url_for("admin_import") + "#plot")
+
+
+@app.route("/admin/import/jadwal", methods=["POST"])
+@login_required("admin")
+def admin_import_jadwal():
+    try:
+        data = impor.parse_jadwal_xlsx(_file_excel_upload())
+        con = get_db()
+        try:
+            pid = _periode_tujuan_dari_form(con)
+            mode = "ganti" if request.form.get("mode") == "ganti" else "gabung"
+            _cadangkan_db("sebelum-import-jadwal")
+            stats = impor.import_jadwal(con, pid, data, mode=mode)
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+    except impor.ImportDataError as exc:
+        flash(f"Import jadwal gagal: {exc}")
+        return redirect(url_for("admin_import") + "#jadwal")
+    flash(f"Import jadwal selesai ke periode #{pid}: "
+          f"{stats['sel_diproses']} sel diproses, "
+          f"{stats['sel_dihapus']} sel lama dihapus."
+          + _ringkas_warning(stats))
+    return redirect(url_for("admin_import") + "#jadwal")
 
 
 # ------------------------------------- admin: plot mengajar mingguan --

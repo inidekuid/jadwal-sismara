@@ -22,6 +22,18 @@ Panduan ini untuk **admin sekolah dan guru**, ditulis tanpa istilah teknis. Isti
 
 > Lakukan ini segera setelah pertama kali masuk, karena password awal mudah ditebak.
 
+## Import Data dari Excel
+
+Untuk mengisi data dari file Excel resmi (format acuan di folder `local/sumber/`):
+
+1. Buka **Menu Admin → Import Data**.
+2. **Data Guru** — unggah `Data_guru.xlsx` (kolom NO, NIP, Nama, Kodeguru, Status). Password awal guru baru = kode guru.
+3. **Data Kelas** — unggah `kelas.xlsx` (kolom Kode, Tingkat).
+4. **Plot Mingguan** — pilih periode tujuan, unggah `plot_mengajar_perminggu.xlsx`; pilih mode *gabung* atau *ganti*. Plot dan tugas tambahan ikut diimpor.
+5. **Jadwal Pelajaran** — pilih periode tujuan, unggah `jadwal_pelajaran.xlsx`; pilih mode *ganti* untuk mengganti seluruh jadwal periode. Import plot dulu agar mapel tiap sel terisi benar.
+
+Mapel standar SMA sudah tersedia otomatis pada instalasi baru; tidak perlu diimpor. Setiap import membuat backup database lebih dulu di `data/`.
+
 ## Menyiapkan Awal Semester
 
 > Untuk sekolah yang memakai aplikasi ini pertama kali, kerjakan berurutan: identitas → periode → guru → mapel → kelas → plot → jadwal → piket. Dasbor admin menampilkan 7 langkah ini beserta tanda langkah mana yang sudah selesai.

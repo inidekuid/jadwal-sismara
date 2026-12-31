@@ -75,6 +75,15 @@
 {% endfor %}
 
 <div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <b style="flex:1;min-width:220px">Import data referensi &amp; jadwal
+    <div style="color:#444;font-size:13px;font-weight:400">
+      Guru (Excel), kelas, plot mingguan, dan jadwal pelajaran dari file Excel.
+    </div>
+  </b>
+  <a class="tombol putih" href="{{ url_for('admin_import') }}">Buka Import Data</a>
+</div>
+
+<div class="kartu" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
   <b style="flex:1;min-width:220px">Otomatisasi jadwal
     <div style="color:#444;font-size:13px;font-weight:400">
       Bentuk blok 2/3/4/5 JP, prioritas hari, dan aturan MGMP per mapel.

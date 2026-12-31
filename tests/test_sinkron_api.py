@@ -67,14 +67,18 @@ class TestSinkronApi(unittest.TestCase):
             "(1, 'A1', '198001012005011001', 'Guru Satu', 'Matematika', 'aktif', 'guru'),"
             "(2, 'I1', '', 'Kepala Sekolah', '', 'aktif', 'guru')"
         )
-        con.execute("INSERT INTO mapel(id, nama) VALUES (1, 'Matematika')")
+        con.execute("INSERT OR IGNORE INTO mapel(nama) VALUES ('Matematika')")
+        self.mapel_id = con.execute(
+            "SELECT id FROM mapel WHERE nama='Matematika'").fetchone()[0]
         con.execute("INSERT INTO rombel(id, tingkat, nomor, kode) VALUES (1, 'X', 1, 'X.1')")
         con.execute(
-            "INSERT INTO plot_jam(periode_id, guru_id, mapel_id, rombel_id, jam) VALUES (1, 1, 1, 1, 4)"
+            "INSERT INTO plot_jam(periode_id, guru_id, mapel_id, rombel_id, jam) VALUES (1, 1, ?, 1, 4)",
+            (self.mapel_id,)
         )
         con.execute(
             "INSERT INTO jadwal_ajar(periode_id, hari, urutan_hari, jam_ke, rombel_id, guru_id, kode_guru, mapel_id, jam_mulai, jam_selesai) "
-            "VALUES (1, 'Senin', 1, 1, 1, 1, 'A1', 1, '07:00', '07:45')"
+            "VALUES (1, 'Senin', 1, 1, 1, 1, 'A1', ?, '07:00', '07:45')",
+            (self.mapel_id,)
         )
         con.execute(
             "INSERT INTO jadwal_piket(periode_id, hari, jam_ke, guru_id, catatan) "
@@ -174,7 +178,7 @@ class TestSinkronApi(unittest.TestCase):
                 "nip": "198001012005011001",
                 "kode_guru": "A1",
                 "nama_guru": "Guru Satu",
-                "mapel_id": 1,
+                "mapel_id": self.mapel_id,
                 "mapel_nama": "Matematika",
                 "rombel_id": 1,
                 "rombel_kode": "X.1",

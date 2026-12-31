@@ -17,6 +17,8 @@ Aplikasi web untuk menyusun, memeriksa, dan mencetak jadwal mengajar mingguan se
 - **Halaman cetak** 4 format: semua kelas satu lembar (Master Grid cetak), per kelas, per guru, dan piket.
 - **Login guru**: setiap guru masuk dengan kode guru (mis. `A1`) dan melihat jadwal serta rekap jamnya sendiri.
 - **API sinkronisasi read-only** (`/api/v1/sinkron/*`) dengan Bearer token untuk integrasi MCKS/Jurnal.
+- **Import Excel** di menu admin: data guru (NIP, kode, nama), data kelas, plot guru mengajar mingguan (+ tugas tambahan), dan jadwal pelajaran. Format acuan ada di `local/sumber/`; setiap import membuat backup DB otomatis.
+- **Mapel referensi SMA otomatis tersedia** saat instalasi baru (26 mapel standar, termasuk agama, matematika, IPA/IPS, bahasa, seni, PJOK, Informatika, Koding, BK).
 
 ## Tech Stack
 
@@ -47,7 +49,7 @@ docker compose up -d --build
 curl http://127.0.0.1:5000/healthz
 ```
 
-Jika `data/jadwal_ajar_sman1jepara.db` belum ada, entrypoint container membuat skema awal dari `schema.sql` dan mengisi `waktu_pelajaran` bawaan secara otomatis.
+Jika `data/jadwal_ajar_sman1jepara.db` belum ada, entrypoint container membuat skema awal dari `schema.sql`, mengisi `waktu_pelajaran` bawaan, dan menambahkan **26 mapel referensi SMA** secara otomatis. Data guru, kelas, plot, dan jadwal kemudian diimpor lewat menu **Admin → Import Data** menggunakan file Excel (contoh format di `local/sumber/`).
 
 Aplikasi mendengarkan di `127.0.0.1:5000` (dapat diubah lewat `JADWAL_PORT` di `.env`), siap diteruskan oleh reverse proxy Apache/Nginx untuk `jadwal.sismara.id`. Contoh konfigurasi ada di `deploy/`.
 
@@ -103,7 +105,8 @@ jadwal/
 │   ├── web.py              # Aplikasi Flask: rute, migrasi DB, logika bisnis
 │   ├── penjadwal.py        # Mesin penjadwal otomatis (murni Python)
 │   ├── pengawasan.py       # Mesin pengawasan TES + aturan AI
-│   └── sinkron_api.py      # Endpoint sinkronisasi read-only
+│   ├── sinkron_api.py      # Endpoint sinkronisasi read-only
+│   └── impor.py            # Parser & importer Excel (guru, kelas, plot, jadwal)
 ├── templates/              # Template Jinja2
 ├── scripts/
 │   ├── init_db.py          # Buat database awal dari schema.sql
