@@ -22,9 +22,54 @@
     text-align:center; white-space:nowrap; font-size:12px;
     font-family:'IBM Plex Mono',monospace;
   }
-  .tbl-piket tbody td.td-slot { min-width:110px; }
+  .tbl-piket tbody td.td-slot { min-width:150px; }
   .tbl-piket tbody tr:hover td { background:#f2f2f2; }
   .tbl-piket tbody tr:hover td.td-jam { background:#e5e5e5; }
+
+  /* ── indikator ketersediaan guru per slot ── */
+  .avail-box { margin-bottom:6px; }
+  .avail-head {
+    display:flex; align-items:center; gap:5px; flex-wrap:wrap;
+    margin-bottom:3px;
+  }
+  .avail-count {
+    display:inline-block; background:#111; color:#fff;
+    padding:1px 6px; font-size:11px; font-weight:600;
+    font-family:'IBM Plex Mono',monospace; white-space:nowrap;
+  }
+  .avail-count.zero { background:#fff; color:#444; border:1px dashed #999; }
+  .avail-sub {
+    font-size:10px; color:#555; white-space:nowrap;
+  }
+  .avail-meter {
+    height:4px; background:#e5e5e5; border:1px solid #d4d4d4;
+    margin-bottom:4px; overflow:hidden;
+  }
+  .avail-meter > span { display:block; height:100%; background:#111; }
+  .avail-detail { margin:0 0 5px; }
+  .avail-detail summary {
+    cursor:pointer; font-size:11px; color:#111; font-weight:600;
+    list-style:none; padding:1px 0;
+  }
+  .avail-detail summary::-webkit-details-marker { display:none; }
+  .avail-detail summary::before { content:"▸ "; }
+  .avail-detail[open] summary::before { content:"▾ "; }
+  .avail-detail summary:hover { text-decoration:underline; }
+  .avail-list {
+    margin-top:4px; max-height:150px; overflow-y:auto;
+    border:1px solid #d4d4d4; background:#fafafa; padding:4px 5px;
+    display:flex; flex-direction:column; gap:2px;
+  }
+  .avail-row {
+    display:flex; gap:5px; font-size:11px; line-height:1.35;
+    align-items:baseline;
+  }
+  .avail-kode {
+    font-family:'IBM Plex Mono',monospace; font-weight:600;
+    min-width:26px; flex-shrink:0;
+  }
+  .avail-nama { color:#333; word-break:break-word; }
+  .avail-empty { font-size:11px; color:#666; margin-bottom:4px; }
 
   /* ── chips guru piket ── */
   .chip-wrap { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px; }
@@ -83,6 +128,12 @@
   sama otomatis tidak ditawarkan agar tidak bentrok. <b>Kepala Sekolah</b> dan
   <b>Tim Manajemen</b> tidak mendapat tugas piket.
 </p>
+<p style="color:#444;font-size:13px">
+  Setiap sel menampilkan indikator <b>{{ total_guru }} guru yang boleh piket</b>:
+  jumlah <b>tersedia</b>, jumlah yang sedang <b>mengajar</b>, dan daftar nama
+  guru yang bisa dipasang pada hari &amp; jam tersebut (klik
+  <i>Lihat guru tersedia</i>).
+</p>
 
 {% if jadwal_n == 0 %}
 <div class="flash">
@@ -122,6 +173,8 @@
                 {% else %}
                   {% set slot_list = grid_piket.get((h, jam_ke), []) %}
                   {% set avail = tersedia.get((h, jam_ke), []) %}
+                  {% set n_avail = avail|length %}
+                  {% set n_mengajar = mengajar_n.get((h, jam_ke), 0) %}
                   <td class="td-slot">
                     {# Chips guru yang sudah piket #}
                     {% if slot_list %}
@@ -140,6 +193,35 @@
                     </div>
                     {% endif %}
 
+                    {# Indikator ketersediaan guru untuk hari & jam ini #}
+                    <div class="avail-box"
+                         title="{{ n_avail }} dari {{ total_guru }} guru yang boleh piket tersedia; {{ n_mengajar }} sedang mengajar; {{ slot_list|length }} sudah dipasang piket.">
+                      <div class="avail-head">
+                        <span class="avail-count{{ ' zero' if n_avail == 0 }}">{{ n_avail }} tersedia</span>
+                        <span class="avail-sub">{{ n_mengajar }} mengajar</span>
+                      </div>
+                      {% if total_guru %}
+                      <div class="avail-meter" aria-hidden="true">
+                        <span style="width:{{ (n_avail / total_guru * 100) | round(0, 'floor') | int }}%"></span>
+                      </div>
+                      {% endif %}
+                      {% if avail %}
+                      <details class="avail-detail">
+                        <summary>Lihat guru tersedia</summary>
+                        <div class="avail-list">
+                          {% for g in avail %}
+                          <div class="avail-row">
+                            <span class="avail-kode">{{ g.kode }}</span>
+                            <span class="avail-nama">{{ g.nama }}</span>
+                          </div>
+                          {% endfor %}
+                        </div>
+                      </details>
+                      {% else %}
+                      <div class="avail-empty">Tidak ada guru yang bisa dipasang di slot ini.</div>
+                      {% endif %}
+                    </div>
+
                     {# Tambah guru ke slot ini #}
                     {% if avail %}
                     <div class="btn-add-wrap">
@@ -155,19 +237,17 @@
                         </select>
                         <button class="btn-tambah" type="submit" title="Tambahkan ke piket slot ini">+</button>
                       </form>
-                      {% if slot_list %}
-                      <form method="post" action="{{ url_for('admin_piket_aksi') }}"
-                            onsubmit="return confirm('Kosongkan semua piket {{ h }} jam {{ jam_ke }}?')"
-                            style="margin-left:auto">
-                        <input type="hidden" name="aksi"   value="hapus_slot">
-                        <input type="hidden" name="hari"   value="{{ h }}">
-                        <input type="hidden" name="jam_ke" value="{{ jam_ke }}">
-                        <button class="btn-hapus-slot" type="submit">Hapus slot</button>
-                      </form>
-                      {% endif %}
                     </div>
-                    {% else %}
-                    <span style="font-size:11px;color:#666">semua guru mengajar</span>
+                    {% endif %}
+                    {% if slot_list %}
+                    <form method="post" action="{{ url_for('admin_piket_aksi') }}"
+                          onsubmit="return confirm('Kosongkan semua piket {{ h }} jam {{ jam_ke }}?')"
+                          style="margin-top:4px;text-align:right">
+                      <input type="hidden" name="aksi"   value="hapus_slot">
+                      <input type="hidden" name="hari"   value="{{ h }}">
+                      <input type="hidden" name="jam_ke" value="{{ jam_ke }}">
+                      <button class="btn-hapus-slot" type="submit">Hapus slot</button>
+                    </form>
                     {% endif %}
                   </td>
                 {% endif %}
@@ -213,6 +293,9 @@
         <li><b>+</b> = tambah guru piket ke slot</li>
         <li><b>✕</b> = hapus satu guru dari slot</li>
         <li><b>Hapus slot</b> = kosongkan semua guru di slot itu</li>
+        <li><b>N tersedia</b> = jumlah guru yang bisa dipasang di slot itu;
+            <b>N mengajar</b> = guru yang sedang mengajar di jam itu</li>
+        <li><b>Lihat guru tersedia</b> = daftar kode &amp; nama guru yang bisa dipasang</li>
         <li>Guru yang sedang <b>mengajar</b> pada slot yang sama <b>tidak ditampilkan</b> di dropdown</li>
         <li>Jumat hanya sampai jam 8</li>
       </ul>

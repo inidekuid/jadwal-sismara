@@ -4203,8 +4203,16 @@ def admin_piket():
                           ('kepala sekolah','wakil kepala sekolah','tim manajemen'))
             ORDER BY kode""", (pid,))]
 
+    # Ringkasan beban piket per guru (jumlah slot)
+    beban = {}
+    for (hari, jam_ke), rows in grid_piket.items():
+        for r in rows:
+            beban[r["kode"]] = beban.get(r["kode"], 0) + 1
+
     # Untuk masing-masing slot tampilkan daftar guru yang bisa ditambah piket
+    # beserta indikator berapa guru yang tersedia / sedang mengajar.
     tersedia = {}
+    mengajar_n = {}
     for hari, maks in SLOT_MAKS_PIKET.items():
         for jam_ke in range(1, maks + 1):
             piket_gids = {
@@ -4216,12 +4224,10 @@ def admin_piket():
                 if (hari, jam_ke) not in busy.get(g["id"], set())
                 and g["id"] not in piket_gids
             ]
-
-    # Ringkasan beban piket per guru (jumlah slot)
-    beban = {}
-    for (hari, jam_ke), rows in grid_piket.items():
-        for r in rows:
-            beban[r["kode"]] = beban.get(r["kode"], 0) + 1
+            mengajar_n[(hari, jam_ke)] = sum(
+                1 for g in gurus_all
+                if (hari, jam_ke) in busy.get(g["id"], set())
+            )
 
     jadwal_n = con.execute(
         "SELECT COUNT(*) FROM jadwal_ajar WHERE periode_id=?",
@@ -4234,6 +4240,8 @@ def admin_piket():
         waktu=waktu,
         grid_piket=grid_piket,
         tersedia=tersedia,
+        mengajar_n=mengajar_n,
+        total_guru=len(gurus_all),
         beban=beban,
         jadwal_n=jadwal_n,
     )
